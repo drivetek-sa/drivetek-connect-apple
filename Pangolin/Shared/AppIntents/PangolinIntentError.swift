@@ -9,11 +9,11 @@ enum PangolinIntentError: Error, CustomLocalizedStringResourceConvertible {
     var localizedStringResource: LocalizedStringResource {
         switch self {
         case .notLoggedIn:
-            return "Please open Pangolin and log in first."
+            return "Please open Drivetek Connect and log in first."
         case .noOrganizationSelected:
-            return "Please open Pangolin and select an organization first."
+            return "Please open Drivetek Connect and select an organization first."
         case .appUnavailable:
-            return "Pangolin isn't ready yet. Please open the app and try again."
+            return "Drivetek Connect isn't ready yet. Please open the app and try again."
         case .connectionFailed(let message):
             return LocalizedStringResource(stringLiteral: message)
         }

@@ -9,7 +9,7 @@ struct PangolinVPNControl: ControlWidget {
             provider: PangolinVPNControlValueProvider()
         ) { isOn in
             ControlWidgetToggle(
-                "Connect Pangolin",
+                "Connect Drivetek",
                 isOn: isOn,
                 action: TogglePangolinVPNControlIntent()
             ) { isOn in
@@ -19,8 +19,8 @@ struct PangolinVPNControl: ControlWidget {
                 )
             }
         }
-        .displayName("Connect Pangolin")
-        .description("Connect or disconnect Pangolin.")
+        .displayName("Connect Drivetek")
+        .description("Connect or disconnect Drivetek Connect.")
     }
 }
 

@@ -4,12 +4,12 @@
 
 set -e
 
-BUNDLE_ID="net.pangolin.Pangolin"
+BUNDLE_ID="sa.drivetek.connect"
 KEYS=(
-  "net.pangolin.Pangolin.Onboarding.hasSeenWelcome"
-  "net.pangolin.Pangolin.Onboarding.hasAcknowledgedPrivacy"
-  "net.pangolin.Pangolin.Onboarding.hasCompletedVPNInstallOnboarding"
-  "net.pangolin.Pangolin.Onboarding.hasCompletedSystemExtensionOnboarding"
+  "sa.drivetek.connect.Onboarding.hasSeenWelcome"
+  "sa.drivetek.connect.Onboarding.hasAcknowledgedPrivacy"
+  "sa.drivetek.connect.Onboarding.hasCompletedVPNInstallOnboarding"
+  "sa.drivetek.connect.Onboarding.hasCompletedSystemExtensionOnboarding"
   "net.pangolin.Pangolin.BlockPage.userRemoved"
   "net.pangolin.Pangolin.BlockPage.declinedCAs"
 )

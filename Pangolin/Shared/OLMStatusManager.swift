@@ -16,7 +16,7 @@ class OLMStatusManager: ObservableObject {
     private let socketPollInterval: TimeInterval = 1.0 
     
     private let logger: PangolinLog = {
-        let subsystem = Bundle.main.bundleIdentifier ?? "net.pangolin.Pangolin"
+        let subsystem = Bundle.main.bundleIdentifier ?? "sa.drivetek.connect"
         return PangolinLog(subsystem: subsystem, category: "OLMStatusManager")
     }()
     

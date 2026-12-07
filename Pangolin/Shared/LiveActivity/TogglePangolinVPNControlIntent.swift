@@ -3,8 +3,8 @@ import AppIntents
 /// Control Center toggle intent. Writes a pending action and opens the app
 /// (`openAppWhenRun`); the app performs connect/disconnect via TunnelManager.
 struct TogglePangolinVPNControlIntent: SetValueIntent {
-    static var title: LocalizedStringResource = "Pangolin"
-    static var description = IntentDescription("Connect or disconnect Pangolin.")
+    static var title: LocalizedStringResource = "Drivetek Connect"
+    static var description = IntentDescription("Connect or disconnect Drivetek Connect.")
     static var openAppWhenRun: Bool = true
     static var isDiscoverable: Bool = false
 

@@ -48,9 +48,9 @@ class TunnelManager: NSObject, ObservableObject {
 
     private var tunnelManager: NETunnelProviderManager?
     #if os(iOS)
-        private let bundleIdentifier = "net.pangolin.Pangolin.PangoliniOS.PacketTunneliOS"
+        private let bundleIdentifier = "sa.drivetek.connect.PangoliniOS.PacketTunneliOS"
     #else
-        private let bundleIdentifier = "net.pangolin.Pangolin.PacketTunnel"
+        private let bundleIdentifier = "sa.drivetek.connect.PacketTunnel"
     #endif
     private var statusObserver: NSObjectProtocol?
     #if os(macOS)
@@ -59,7 +59,7 @@ class TunnelManager: NSObject, ObservableObject {
     #endif
 
     // Version tracking for extension updates
-    private let extensionVersionKey = "net.pangolin.Pangolin.PacketTunnel.lastKnownVersion"
+    private let extensionVersionKey = "sa.drivetek.connect.PacketTunnel.lastKnownVersion"
 
     private let configManager: ConfigManager
     private let accountManager: AccountManager
@@ -79,7 +79,7 @@ class TunnelManager: NSObject, ObservableObject {
     #endif
 
     private let logger: PangolinLog = {
-        let subsystem = Bundle.main.bundleIdentifier ?? "net.pangolin.Pangolin"
+        let subsystem = Bundle.main.bundleIdentifier ?? "sa.drivetek.connect"
         return PangolinLog(subsystem: subsystem, category: "TunnelManager")
     }()
 
@@ -552,10 +552,10 @@ class TunnelManager: NSObject, ObservableObject {
         // Configure the tunnel protocol
         let protocolConfiguration = NETunnelProviderProtocol()
         protocolConfiguration.providerBundleIdentifier = bundleIdentifier
-        protocolConfiguration.serverAddress = "Pangolin"  // Use a descriptive name, not bundle ID
+        protocolConfiguration.serverAddress = "Drivetek"  // Use a descriptive name, not bundle ID
 
         manager.protocolConfiguration = protocolConfiguration
-        manager.localizedDescription = "Pangolin"
+        manager.localizedDescription = "Drivetek Connect"
         manager.isEnabled = true
 
         do {

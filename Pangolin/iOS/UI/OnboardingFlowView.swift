@@ -173,13 +173,13 @@ private struct OnboardingWelcomePage: View {
                 .frame(height: 60)
                 .padding(.bottom, 24)
 
-            Text("Welcome to Pangolin")
+            Text("Welcome to Drivetek Connect")
                 .font(.title2.weight(.semibold))
                 .multilineTextAlignment(.center)
                 .padding(.bottom, 8)
 
             Text(
-                "Pangolin securely connects your devices to your private networks, so you can safely access internal apps and resources from anywhere."
+                "Drivetek Connect securely connects your devices to your private networks, so you can safely access internal apps and resources from anywhere."
             )
             .font(.body)
             .foregroundColor(.secondary)
@@ -335,7 +335,7 @@ private struct OnboardingInstallVPNPage: View {
                 .padding(.bottom, 8)
 
             Text(
-                "Pangolin needs to add a VPN configuration so it can securely route traffic to devices and services on your private network."
+                "Drivetek Connect needs to add a VPN configuration so it can securely route traffic to devices and services on your private network."
             )
             .font(.body)
             .foregroundColor(.secondary)

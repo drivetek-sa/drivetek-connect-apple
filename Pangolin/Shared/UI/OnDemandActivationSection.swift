@@ -100,7 +100,7 @@ struct OnDemandActivationSection: View {
         }
 
         Text(
-            "Choose when Pangolin may connect automatically. Tap Connect to enable on-demand; Disconnect disables it."
+            "Choose when Drivetek Connect may connect automatically. Tap Connect to enable on-demand; Disconnect disables it."
         )
         .font(.system(size: 11))
         .foregroundColor(.secondary)
@@ -154,7 +154,7 @@ struct OnDemandActivationSection: View {
         }
 
         Text(
-            "Choose when Pangolin may connect automatically. Tap Connect to enable on-demand; Disconnect disables it."
+            "Choose when Drivetek Connect may connect automatically. Tap Connect to enable on-demand; Disconnect disables it."
         )
         .font(.caption)
         .foregroundColor(.secondary)

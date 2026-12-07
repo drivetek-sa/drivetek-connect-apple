@@ -17,7 +17,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "90D197382EC96BEC00912E68"
-               BuildableName = "net.pangolin.Pangolin.PacketTunnel.systemextension"
+               BuildableName = "sa.drivetek.connect.PacketTunnel.systemextension"
                BlueprintName = "PacketTunnel"
                ReferencedContainer = "container:Pangolin.xcodeproj">
             </BuildableReference>

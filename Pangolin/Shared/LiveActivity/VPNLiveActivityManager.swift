@@ -9,7 +9,7 @@
         static let shared = VPNLiveActivityManager()
 
         /// Absent means enabled, so existing installs keep the Live Activity.
-        static let enabledDefaultsKey = "net.pangolin.Pangolin.liveActivityEnabled"
+        static let enabledDefaultsKey = "sa.drivetek.connect.liveActivityEnabled"
 
         static var isEnabled: Bool {
             guard UserDefaults.standard.object(forKey: enabledDefaultsKey) != nil else {
@@ -29,7 +29,7 @@
         private var endedActivityIDs: Set<String> = []
 
         private let logger = PangolinLog(
-            subsystem: Bundle.main.bundleIdentifier ?? "net.pangolin.Pangolin",
+            subsystem: Bundle.main.bundleIdentifier ?? "sa.drivetek.connect",
             category: "VPNLiveActivity"
         )
 
@@ -68,7 +68,7 @@
             switch status {
             case .connected:
                 isConnected = true
-                let org = organizationName?.isEmpty == false ? organizationName! : "Pangolin"
+                let org = organizationName?.isEmpty == false ? organizationName! : "Drivetek Connect"
                 connectedOrganizationName = org
                 pendingStartOrganizationName = org
                 // If we're already inactive/background, start immediately.

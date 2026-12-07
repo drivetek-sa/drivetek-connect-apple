@@ -27,7 +27,7 @@
 	<key>NetworkExtension</key>
 	<dict>
 		<key>NEMachServiceName</key>
-		<string>group.net.pangolin.Pangolin.PacketTunnel</string>
+		<string>group.sa.drivetek.connect.PacketTunnel</string>
 		<key>NEProviderClasses</key>
 		<dict>
 			<key>com.apple.networkextension.packet-tunnel</key>

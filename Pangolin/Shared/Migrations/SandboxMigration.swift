@@ -6,7 +6,7 @@ import os.log
 /// This migration is needed when upgrading from a sandboxed version to a non-sandboxed version.
 enum SandboxMigration {
     private static let logger: PangolinLog = {
-        let subsystem = Bundle.main.bundleIdentifier ?? "net.pangolin.Pangolin"
+        let subsystem = Bundle.main.bundleIdentifier ?? "sa.drivetek.connect"
         return PangolinLog(subsystem: subsystem, category: "SandboxMigration")
     }()
 
@@ -79,7 +79,7 @@ enum SandboxMigration {
         let containerPath = homeDirectory
             .appendingPathComponent("Library")
             .appendingPathComponent("Containers")
-            .appendingPathComponent("net.pangolin.Pangolin")
+            .appendingPathComponent("sa.drivetek.connect")
             .appendingPathComponent("Data")
             .appendingPathComponent("Library")
             .appendingPathComponent("Application Support")

@@ -96,7 +96,7 @@ nonisolated enum LogFiles {
     #if os(iOS)
     private static var appGroupLogsDirectory: URL? {
         FileManager.default
-            .containerURL(forSecurityApplicationGroupIdentifier: "group.net.pangolin.Pangolin")?
+            .containerURL(forSecurityApplicationGroupIdentifier: "group.sa.drivetek.connect")?
             .appendingPathComponent("Logs", isDirectory: true)
     }
     #endif
@@ -133,7 +133,7 @@ nonisolated final class LogFileWriter: @unchecked Sendable {
         url: LogFiles.isTunnelProcess ? LogFiles.tunnelURL : LogFiles.appURL)
 
     private let url: URL?
-    private let queue = DispatchQueue(label: "net.pangolin.Pangolin.LogFileWriter", qos: .utility)
+    private let queue = DispatchQueue(label: "sa.drivetek.connect.LogFileWriter", qos: .utility)
     // Only used on `queue`.
     private var handle: FileHandle?
     private var size: UInt64 = 0
@@ -185,7 +185,7 @@ nonisolated final class LogFileWriter: @unchecked Sendable {
         } catch {
             os_log(
                 "Failed to open log file %{public}@: %{public}@",
-                log: OSLog(subsystem: "net.pangolin.Pangolin", category: "LogFileWriter"),
+                log: OSLog(subsystem: "sa.drivetek.connect", category: "LogFileWriter"),
                 type: .error, url.path, error.localizedDescription)
         }
     }
@@ -213,7 +213,7 @@ nonisolated final class PangolinLog: Sendable {
     }
 
     static let `default` = PangolinLog(
-        subsystem: Bundle.main.bundleIdentifier ?? "net.pangolin.Pangolin", category: "General")
+        subsystem: Bundle.main.bundleIdentifier ?? "sa.drivetek.connect", category: "General")
 }
 
 /// Logs to the unified log, like the `os_log` it overloads, and to the log file.

@@ -76,7 +76,7 @@ private struct WatchLiveActivityView: View {
             PangolinLiveActivityLogo(size: 28)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("Pangolin Status")
+                Text("Drivetek Connect")
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
 
@@ -102,7 +102,7 @@ private struct LockScreenLiveActivityView: View {
             PangolinLiveActivityLogo(size: 40)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("Pangolin Status")
+                Text("Drivetek Connect")
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
 
@@ -145,7 +145,7 @@ private struct IslandPowerButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(isOn ? "Connected" : "Disconnected")
-        .accessibilityHint(isOn ? "Disconnect Pangolin" : "Connect Pangolin")
+        .accessibilityHint(isOn ? "Disconnect Drivetek" : "Connect Drivetek")
     }
 }
 

@@ -23,7 +23,7 @@ class AccountManager: ObservableObject {
     }
 
     private let logger: PangolinLog = {
-        let subsystem = Bundle.main.bundleIdentifier ?? "net.pangolin.Pangolin"
+        let subsystem = Bundle.main.bundleIdentifier ?? "sa.drivetek.connect"
         return PangolinLog(subsystem: subsystem, category: "AccountManager")
     }()
 

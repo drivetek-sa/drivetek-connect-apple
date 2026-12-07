@@ -77,7 +77,7 @@ private struct IPv6RouteJSON: Codable {
 public class TunnelAdapter {
     private weak var packetTunnelProvider: NEPacketTunnelProvider?
     private let logger: PangolinLog = {
-        let subsystem = Bundle.main.bundleIdentifier ?? "net.pangolin.Pangolin.PacketTunnel"
+        let subsystem = Bundle.main.bundleIdentifier ?? "sa.drivetek.connect.PacketTunnel"
         return PangolinLog(subsystem: subsystem, category: "TunnelAdapter")
     }()
 

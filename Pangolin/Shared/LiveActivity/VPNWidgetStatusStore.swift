@@ -85,9 +85,9 @@ enum VPNWidgetPendingAction: String, Sendable {
 /// Reads/writes VPN status for the Home Screen widget via the shared App Group.
 enum VPNWidgetStatusStore {
     // Immutable App Group / kind IDs — safe from any isolation (widget, tunnel, intents).
-    nonisolated static let appGroupID = "group.net.pangolin.Pangolin"
-    nonisolated static let widgetKind = "net.pangolin.Pangolin.VPNStatusWidget"
-    nonisolated static let controlKind = "net.pangolin.Pangolin.VPNControl"
+    nonisolated static let appGroupID = "group.sa.drivetek.connect"
+    nonisolated static let widgetKind = "sa.drivetek.connect.VPNStatusWidget"
+    nonisolated static let controlKind = "sa.drivetek.connect.VPNControl"
 
     nonisolated private static let statusTextKey = "vpnWidget.statusText"
     nonisolated private static let isConnectedKey = "vpnWidget.isConnected"

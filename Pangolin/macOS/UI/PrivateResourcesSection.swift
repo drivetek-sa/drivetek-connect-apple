@@ -4,9 +4,9 @@ import SwiftUI
 /// Stored choices about the menu's Resources section.
 enum PrivateResourcesPreferences {
     /// Whether the section appears in the menu at all. Set in Settings.
-    static let showInMenuKey = "net.pangolin.Pangolin.showResourcesInMenu"
+    static let showInMenuKey = "sa.drivetek.connect.showResourcesInMenu"
     /// Whether the section is folded down to its header. Set from the menu.
-    static let collapsedKey = "net.pangolin.Pangolin.resourcesCollapsed"
+    static let collapsedKey = "sa.drivetek.connect.resourcesCollapsed"
 }
 
 /// The menu's "Resources" section: a search field and a scrolling list of the private resources

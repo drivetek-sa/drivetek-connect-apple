@@ -37,7 +37,7 @@ func NewLogger(prefix string) *Logger {
 	return &Logger{
 		prefix:    prefix,
 		logLevel:  LogLevelInfo,
-		subsystem: C.CString("net.pangolin.Pangolin.PacketTunnel"),
+		subsystem: C.CString("sa.drivetek.connect.PacketTunnel"),
 		category:  C.CString("PangolinGo"),
 	}
 }

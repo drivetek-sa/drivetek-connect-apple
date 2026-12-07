@@ -3,13 +3,13 @@ import Combine
 
 final class OnboardingStateManager: ObservableObject {
     private enum Keys {
-        static let hasSeenWelcome = "net.pangolin.Pangolin.Onboarding.hasSeenWelcome"
+        static let hasSeenWelcome = "sa.drivetek.connect.Onboarding.hasSeenWelcome"
         static let hasAcknowledgedPrivacy =
-            "net.pangolin.Pangolin.Onboarding.hasAcknowledgedPrivacy"
+            "sa.drivetek.connect.Onboarding.hasAcknowledgedPrivacy"
         static let hasCompletedVPNInstallOnboarding =
-            "net.pangolin.Pangolin.Onboarding.hasCompletedVPNInstallOnboarding"
+            "sa.drivetek.connect.Onboarding.hasCompletedVPNInstallOnboarding"
         static let hasCompletedSystemExtensionOnboarding =
-            "net.pangolin.Pangolin.Onboarding.hasCompletedSystemExtensionOnboarding"
+            "sa.drivetek.connect.Onboarding.hasCompletedSystemExtensionOnboarding"
     }
 
     private let userDefaults: UserDefaults

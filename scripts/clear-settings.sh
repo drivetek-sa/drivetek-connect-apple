@@ -4,7 +4,7 @@
 
 set -e
 
-BUNDLE_ID="net.pangolin.Pangolin"
+BUNDLE_ID="sa.drivetek.connect"
 CONFIG_FILE="pangolin.json"
 
 DEFAULT_CONFIG='{

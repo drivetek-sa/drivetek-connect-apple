@@ -10,8 +10,8 @@ struct PangolinVPNWidget: Widget {
             PangolinVPNWidgetView(entry: entry)
                 .containerBackground(Self.systemWidgetBackground, for: .widget)
         }
-        .configurationDisplayName("Pangolin")
-        .description("Connect or disconnect Pangolin.")
+        .configurationDisplayName("Drivetek Connect")
+        .description("Connect or disconnect Drivetek Connect.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 
@@ -126,7 +126,7 @@ struct PangolinVPNWidgetView: View {
                         detailRow(label: "Server", value: host)
                     }
                     if entry.snapshot.organizationName == nil && entry.snapshot.serverHostname == nil {
-                        Text("Open Pangolin to sign in")
+                        Text("Open Drivetek Connect to sign in")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

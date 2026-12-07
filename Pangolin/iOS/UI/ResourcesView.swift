@@ -101,7 +101,7 @@ enum ResourcesUnavailableReason {
         case .unsupported:
             ContentUnavailableView(
                 "Resources Unavailable", systemImage: "square.stack.3d.up.slash",
-                description: Text("This server can't list resources. Update Pangolin to use this."))
+                description: Text("This server can't list resources. Update the server to use this."))
         }
     }
 }
@@ -190,7 +190,7 @@ struct ResourceDetailView: View {
         Form {
             if showsConnectNotice {
                 Section {
-                    Label("Connect to Pangolin to reach this resource.", systemImage: "bolt.horizontal.circle")
+                    Label("Connect to Drivetek Connect to reach this resource.", systemImage: "bolt.horizontal.circle")
                         .foregroundStyle(.secondary)
                     Button("Connect") {
                         Task { await tunnelManager.connect() }

@@ -1,9 +1,9 @@
 import AppIntents
 
 nonisolated struct GetVPNStatusIntent: AppIntent {
-    static var title: LocalizedStringResource = "Pangolin Status"
+    static var title: LocalizedStringResource = "Drivetek Connect Status"
     static var description = IntentDescription(
-        "Returns whether the Pangolin VPN is connected, along with the active organization and server."
+        "Returns whether the Drivetek Connect VPN is connected, along with the active organization and server."
     )
     static var openAppWhenRun: Bool = false
     static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
@@ -24,6 +24,6 @@ nonisolated struct GetVPNStatusIntent: AppIntent {
             serverHostname: accountManager.activeAccount?.hostname
         )
 
-        return .result(value: entity, dialog: "Pangolin: \(entity.statusText).")
+        return .result(value: entity, dialog: "Drivetek Connect: \(entity.statusText).")
     }
 }

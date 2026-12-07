@@ -1,8 +1,8 @@
 import AppIntents
 
 nonisolated struct DisconnectVPNIntent: AppIntent {
-    static var title: LocalizedStringResource = "Disconnect Pangolin"
-    static var description = IntentDescription("Disables the Pangolin VPN connection.")
+    static var title: LocalizedStringResource = "Disconnect Drivetek"
+    static var description = IntentDescription("Disables the Drivetek Connect VPN connection.")
     static var openAppWhenRun: Bool = false
     static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
@@ -13,6 +13,6 @@ nonisolated struct DisconnectVPNIntent: AppIntent {
         await tunnelManager.disconnect()
         let finalStatus = await tunnelManager.waitUntilSettled()
 
-        return .result(dialog: "Pangolin: \(finalStatus.displayText).")
+        return .result(dialog: "Drivetek Connect: \(finalStatus.displayText).")
     }
 }

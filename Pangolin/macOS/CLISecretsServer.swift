@@ -32,14 +32,14 @@ nonisolated final class CLISecretsServer: @unchecked Sendable {
 
     private let secretManager: SecretManager
     private let socketPath: String
-    private let acceptQueue = DispatchQueue(label: "net.pangolin.Pangolin.cli-secrets.accept")
+    private let acceptQueue = DispatchQueue(label: "sa.drivetek.connect.cli-secrets.accept")
     private let connectionQueue = DispatchQueue(
-        label: "net.pangolin.Pangolin.cli-secrets.conn", attributes: .concurrent)
+        label: "sa.drivetek.connect.cli-secrets.conn", attributes: .concurrent)
     private var listenFD: Int32 = -1
     private var acceptSource: DispatchSourceRead?
 
     private let logger: OSLog = {
-        let subsystem = Bundle.main.bundleIdentifier ?? "net.pangolin.Pangolin"
+        let subsystem = Bundle.main.bundleIdentifier ?? "sa.drivetek.connect"
         return OSLog(subsystem: subsystem, category: "CLISecretsServer")
     }()
 

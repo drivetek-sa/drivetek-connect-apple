@@ -59,7 +59,7 @@ extension ActivateOnDemandOption {
 
     private static func create(from rules: [NEOnDemandRule]) -> ActivateOnDemandOption {
         let logger = PangolinLog(
-            subsystem: Bundle.main.bundleIdentifier ?? "net.pangolin.Pangolin",
+            subsystem: Bundle.main.bundleIdentifier ?? "sa.drivetek.connect",
             category: "ActivateOnDemandOption")
 
         switch rules.count {

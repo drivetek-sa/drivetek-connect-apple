@@ -37,7 +37,7 @@ struct LogsView: View {
                 ContentUnavailableView(
                     "No Log Messages",
                     systemImage: "doc.text",
-                    description: Text("Messages from Pangolin and the tunnel appear here.")
+                    description: Text("Messages from Drivetek Connect and the tunnel appear here.")
                 )
             }
         }
@@ -55,7 +55,7 @@ struct LogsView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 ShareLink(
                     item: LogExport(entries: store.entries),
-                    preview: SharePreview("Pangolin Logs")
+                    preview: SharePreview("Drivetek Connect Logs")
                 )
                 .disabled(store.entries.isEmpty)
             }

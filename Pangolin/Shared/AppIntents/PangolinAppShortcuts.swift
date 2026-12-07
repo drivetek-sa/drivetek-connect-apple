@@ -16,7 +16,7 @@ struct PangolinAppShortcuts: AppShortcutsProvider {
                 "Start \(.applicationName)",
                 "Start \(.applicationName) VPN",
             ],
-            shortTitle: "Connect Pangolin",
+            shortTitle: "Connect Drivetek",
             systemImageName: "lock.shield"
         )
         AppShortcut(
@@ -32,7 +32,7 @@ struct PangolinAppShortcuts: AppShortcutsProvider {
                 "Stop \(.applicationName)",
                 "Stop \(.applicationName) VPN",
             ],
-            shortTitle: "Disconnect Pangolin",
+            shortTitle: "Disconnect Drivetek",
             systemImageName: "lock.slash"
         )
         AppShortcut(
@@ -48,7 +48,7 @@ struct PangolinAppShortcuts: AppShortcutsProvider {
                 "Is \(.applicationName) VPN connected",
                 "\(.applicationName) VPN status",
             ],
-            shortTitle: "Pangolin Status",
+            shortTitle: "Drivetek Status",
             systemImageName: "info.circle"
         )
     }

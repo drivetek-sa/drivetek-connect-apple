@@ -114,7 +114,7 @@ nonisolated struct RawLogEntry: Sendable {
 
 /// Reads the log files on a background queue.
 nonisolated final class LogFilesReader: @unchecked Sendable {
-    private let queue = DispatchQueue(label: "net.pangolin.Pangolin.LogFilesReader", qos: .utility)
+    private let queue = DispatchQueue(label: "sa.drivetek.connect.LogFilesReader", qos: .utility)
     // Only used on `queue`.
     private let tailers: [LogFileTailer]
 

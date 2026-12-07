@@ -10,7 +10,7 @@ struct OLMStatusContentView: View {
     @ObservedObject var olmStatusManager: OLMStatusManager
     /// The org's exit nodes, used to name the active one.
     let exitNodes: [SiteResource]
-    @AppStorage("net.pangolin.Pangolin.statusDisplayMode") private var displayMode: DisplayMode = .formatted
+    @AppStorage("sa.drivetek.connect.statusDisplayMode") private var displayMode: DisplayMode = .formatted
     @State private var showCopyConfirmation = false
     @State private var selectedSiteID: String?
     
