@@ -254,6 +254,11 @@ struct HomeArrangementView<Secondary: View>: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     var body: some View {
+        // NO_ARRANGEMENT_VIEW: set by the Linux (xtool) build, whose SDK predates
+        // ArrangementView (iOS 27.1). Only the foldable split layout is lost.
+        #if NO_ARRANGEMENT_VIEW
+        foldedBody
+        #else
         if #available(iOS 27.1, *) {
             // Measure the full arrangement (not a single pane): half-width Home
             // can be taller than wide even while the secondary is beside it.
@@ -282,7 +287,15 @@ struct HomeArrangementView<Secondary: View>: View {
                     .frame(width: geo.size.width, height: geo.size.height)
                 }
             }
-        } else if showsSecondaryWhenFolded {
+        } else {
+            foldedBody
+        }
+        #endif
+    }
+
+    @ViewBuilder
+    private var foldedBody: some View {
+        if showsSecondaryWhenFolded {
             secondary(false)
         } else {
             homeTab(embedsNavigationStack: true, showsStatusDetailsLink: true)

@@ -1,0 +1,1 @@
+../../../../../Pangolin/Shared/AuthManager.swift

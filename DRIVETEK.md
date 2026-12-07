@@ -42,6 +42,39 @@ export an ad-hoc IPA and serve that from the Feather store as a direct
 install. Don't re-sign it on the phone: a single re-signing profile can't
 carry the tunnel extension's Network Extension entitlement.
 
+## Build on Linux (luna)
+
+`omarchy-xtool/` is an [xtool](https://github.com/xtool-org/xtool) package
+for the three iOS targets, made with omarchy-apple-dev's
+`tools/xcodeproj2xtool.py` and then edited by hand:
+
+- a `PangolinGo` C target links `PangolinGo/libpangolin_ios_arm64.a` and
+  stands in for `module.modulemap` and the tunnel's bridging header
+  (`GoLoggerBridge.m` is compiled as C);
+- `xtool.yml` names each target's entitlements;
+- the package targets iOS 18, as the Live Activity does, because xtool
+  applies one deployment target to the app and its extensions;
+- it defines `NO_ARRANGEMENT_VIEW`, because luna's iOS 27.0 SDK has no
+  `ArrangementView` (27.1). Only the foldable iPhone's split layout is lost.
+
+Regenerating the package with the generator drops these edits.
+
+Needs omarchy-apple-dev's toolchain: xtool, the Darwin SDK and a Swift 6.4
+toolchain (on luna, `mise install swift@6.4.0` with the curses aliases from
+`install-toolchain.sh --curses-compat`). Sign in once with `xtool auth`
+(an Apple ID on team `8747CCQ38T`), plug the iPhone in, then:
+
+```sh
+omarchy-xtool/build-device.sh     # Go library, app, device layout
+xtool install omarchy-xtool/xtool/PangoliniOS.app
+```
+
+`build-device.sh` answers the Makefile's `xcrun` from the Darwin SDK, runs
+`ship.sh --device 8747CCQ38T`, and recompiles the app's root `Assets.car` from
+the asset catalog and the icon together, as Xcode does. `xtool install`
+registers the App IDs with their App Group and Network Extension capabilities,
+makes development profiles, signs and installs.
+
 ## Taking a new upstream release
 
 ```sh

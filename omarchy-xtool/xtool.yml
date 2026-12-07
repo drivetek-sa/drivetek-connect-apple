@@ -1,0 +1,14 @@
+version: 1
+bundleID: sa.drivetek.connect.PangoliniOS
+product: PangoliniOS
+infoPath: Info.plist
+entitlementsPath: ../Pangolin/iOS/Pangolin.entitlements
+extensions:
+  - product: PacketTunneliOS
+    bundleID: sa.drivetek.connect.PangoliniOS.PacketTunneliOS
+    infoPath: PacketTunneliOS-Info.plist
+    entitlementsPath: ../PacketTunnel/iOS/PacketTunnel.entitlements
+  - product: PangolinLiveActivity
+    bundleID: sa.drivetek.connect.PangoliniOS.PangolinLiveActivity
+    infoPath: PangolinLiveActivity-Info.plist
+    entitlementsPath: ../PangolinLiveActivity/PangolinLiveActivity.entitlements

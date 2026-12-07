@@ -1,0 +1,1 @@
+../../../../../../../Pangolin/iOS/UI/Settings/LogsView.swift
