@@ -19,10 +19,10 @@
       "layers": [
         {
           "glass": false,
-          "image-name": "drivetek_d.svg",
-          "name": "drivetek_d",
+          "image-name": "drivetek_fold_d.svg",
+          "name": "drivetek_fold_d",
           "position": {
-            "scale": 0.62,
+            "scale": 1.0,
             "translation-in-points": [
               0,
               0
