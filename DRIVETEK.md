@@ -32,10 +32,17 @@ IDs, the App Group and their development profiles; the iPhone must be
 registered on the team.
 
 ```sh
-make build-ios          # Go tunnel library for iOS arm64 (PangolinGo/libpangolin_ios_arm64.a)
+make build              # Go tunnel library: iOS arm64 archive, and the macOS one that writes libpangolin.h
 xcodebuild -project Pangolin.xcodeproj -scheme PangoliniOS \
   -destination 'generic/platform=iOS' -allowProvisioningUpdates build
 ```
+
+`scripts/terra-device-build.sh` does both and prints each bundle's signer, App
+Group and Network Extension entitlement. Run it in terra's desktop session (a
+Terminal window, or a launchd job in `gui/501`): over plain ssh the login
+keychain is out of reach and codesign fails. When syncing a checkout from luna,
+leave out `.tmp/`: it holds the Makefile's prepared GOROOT, and a Linux one
+copied over stops the Go build with `no such tool "compile"`.
 
 Install over USB with `xcrun devicectl device install app …`, or archive and
 export an ad-hoc IPA and serve that from the Feather store as a direct
