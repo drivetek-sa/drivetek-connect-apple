@@ -77,7 +77,7 @@ struct MenuBarLabel: View {
                     openWindow(id: "onboarding")
                     NSApp.setActivationPolicy(.regular)
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                        NSApp.windows.first { $0.title == "Pangolin Setup" }?.makeKeyAndOrderFront(nil)
+                        NSApp.windows.first { $0.title == "Drivetek Connect Setup" }?.makeKeyAndOrderFront(nil)
                     }
                 }
             }
@@ -97,7 +97,7 @@ struct MenuBarLabel: View {
     /// Login, settings, and onboarding windows that should keep the app in the Dock.
     private static func hasVisibleAppWindow() -> Bool {
         let knownIds: Set<String> = ["settings", "onboarding", CLIInstallWindow.windowID]
-        var knownTitles: Set<String> = ["Pangolin Setup", CLIInstallWindow.windowTitle]
+        var knownTitles: Set<String> = ["Drivetek Connect Setup", CLIInstallWindow.windowTitle]
         knownTitles.formUnion(SettingsSection.allCases.map(\.rawValue))
 
         return NSApp.windows.contains { window in
@@ -295,7 +295,7 @@ struct PangolinApp: App {
         .menuBarExtraStyle(.window)
 
         // Onboarding Window
-        WindowGroup("Pangolin Setup", id: "onboarding") {
+        WindowGroup("Drivetek Connect Setup", id: "onboarding") {
             MacOnboardingFlowView(viewModel: onboardingViewModel)
                 .handlesExternalEvents(preferring: ["onboarding"], allowing: ["onboarding"])
         }

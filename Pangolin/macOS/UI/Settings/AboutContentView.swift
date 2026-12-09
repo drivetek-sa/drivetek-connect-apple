@@ -47,8 +47,25 @@ struct AboutContentView: View {
                                 .font(.system(size: 13))
                                 .foregroundColor(.secondary)
                         }
+
+                        // Drivetek Connect is a rebranded build; AGPL-3.0 asks for a source link.
+                        Link(destination: URL(string: "https://github.com/t1nk333r/drivetek-connect-apple")!) {
+                            HStack {
+                                Text("Source (AGPL-3.0)")
+                                    .font(.system(size: 13))
+                                Spacer()
+                                Image(systemName: "arrow.up.forward")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .foregroundColor(.accentColor)
                     } header: {
                         Text("Application")
+                    } footer: {
+                        Text("Drivetek Connect is a rebranded build of the Pangolin client.")
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
                     }
                     
                     Section {

@@ -19,7 +19,7 @@ struct GeneralSettingsView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Start at Login")
                                     .font(.system(size: 13))
-                                Text("Automatically open Pangolin when you log in to your Mac.")
+                                Text("Automatically open Drivetek Connect when you log in to your Mac.")
                                     .font(.system(size: 11))
                                     .foregroundColor(.secondary)
                             }

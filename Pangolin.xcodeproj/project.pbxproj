@@ -1006,7 +1006,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
-				"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = "Pangolin Profile 2";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = "Drivetek Connect Developer ID";
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = auto;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -1076,7 +1076,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
-				"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = "Pangolin Profile 2";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = "Drivetek Connect Developer ID";
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = auto;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -1134,7 +1134,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.PacketTunnel;
 				PRODUCT_NAME = "$(inherited)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
-				"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = "Tunnel Packet Profile 2";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = "Drivetek Connect Tunnel Developer ID";
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
@@ -1191,7 +1191,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.PacketTunnel;
 				PRODUCT_NAME = "$(inherited)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
-				"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = "Tunnel Packet Profile 2";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = "Drivetek Connect Tunnel Developer ID";
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;

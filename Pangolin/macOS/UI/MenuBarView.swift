@@ -138,7 +138,7 @@ struct MenuBarView: View {
 
                     MenuSeparator()
 
-                    MenuItem(title: "Quit Pangolin", shortcut: "⌘Q") {
+                    MenuItem(title: "Quit Drivetek Connect", shortcut: "⌘Q") {
                         dismissMenu()
                         Task {
                             // Disconnect tunnel before quitting
@@ -277,7 +277,7 @@ struct MenuBarView: View {
     @ViewBuilder
     private var mainContent: some View {
         if onboardingViewModel.isPresenting {
-            MenuItem(title: "Open Pangolin Setup…") {
+            MenuItem(title: "Open Drivetek Connect Setup…") {
                 openOnboardingWindow()
             }
         } else {
@@ -697,7 +697,7 @@ struct MenuBarView: View {
         openWindow(id: "onboarding")
         NSApp.activate(ignoringOtherApps: true)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-            NSApplication.shared.windows.first { $0.title == "Pangolin Setup" }?.makeKeyAndOrderFront(nil)
+            NSApplication.shared.windows.first { $0.title == "Drivetek Connect Setup" }?.makeKeyAndOrderFront(nil)
         }
     }
 
@@ -1168,6 +1168,9 @@ struct MoreSubmenu: View {
         }
         MenuItem(title: "Privacy Policy") {
             openURL("https://pangolin.net/privacy")
+        }
+        MenuItem(title: "Source (AGPL-3.0)") {
+            openURL("https://github.com/t1nk333r/drivetek-connect-apple")
         }
 
         MenuSeparator()

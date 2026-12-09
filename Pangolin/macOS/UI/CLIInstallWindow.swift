@@ -110,7 +110,7 @@ struct CLIInstallWindow: View {
                 guard window.isVisible || window.isMiniaturized else { return false }
                 let id = window.identifier?.rawValue ?? ""
                 return id.hasPrefix("settings") || id.hasPrefix("onboarding")
-                    || window.title == "Pangolin Setup"
+                    || window.title == "Drivetek Connect Setup"
                     || SettingsSection.allCases.contains { $0.rawValue == window.title }
             }
             guard !hasOtherWindows, NSApp.activationPolicy() != .accessory else { return }

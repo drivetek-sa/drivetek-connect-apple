@@ -220,7 +220,7 @@ final class MacOnboardingViewModel: ObservableObject {
 
     @MainActor
     private func closeOnboardingWindow() {
-        if let window = NSApplication.shared.windows.first(where: { $0.title == "Pangolin Setup" }) {
+        if let window = NSApplication.shared.windows.first(where: { $0.title == "Drivetek Connect Setup" }) {
             window.close()
         }
     }
@@ -317,7 +317,7 @@ struct MacOnboardingFlowView: View {
         )
         .onAppear {
             DispatchQueue.main.async {
-                NSApplication.shared.windows.first { $0.title == "Pangolin Setup" }?.makeKeyAndOrderFront(nil)
+                NSApplication.shared.windows.first { $0.title == "Drivetek Connect Setup" }?.makeKeyAndOrderFront(nil)
             }
         }
     }
@@ -466,13 +466,13 @@ private struct MacOnboardingWelcomePageContent: View {
                 .frame(height: 60)
                 .padding(.bottom, 24)
 
-            Text("Welcome to Pangolin")
+            Text("Welcome to Drivetek Connect")
                 .font(.title2.weight(.semibold))
                 .multilineTextAlignment(.center)
                 .padding(.bottom, 8)
 
             Text(
-                "Pangolin securely connects your devices to your private networks, so you can safely access internal apps and resources from anywhere."
+                "Drivetek Connect securely connects your devices to your private networks, so you can safely access internal apps and resources from anywhere."
             )
             .font(.body)
             .foregroundColor(.secondary)
@@ -572,7 +572,7 @@ private struct MacOnboardingSystemExtensionPageContent: View {
                 .font(.title2.weight(.semibold))
                 .padding(.bottom, 2)
 
-            Text("In System Settings: General → Login Items & Extensions → By Category → Network Extensions. Ensure Pangolin.app is toggled on.")
+            Text("In System Settings: General → Login Items & Extensions → By Category → Network Extensions. Ensure Drivetek Connect is toggled on.")
                 .font(.subheadline)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
@@ -661,7 +661,7 @@ private struct MacOnboardingCompletionPageContent: View {
                     .resizable()
                     .aspectRatio(contentMode: .fit)
                     .frame(height: 44)
-                Text("Look for the Pangolin icon in your menu bar to log in.")
+                Text("Look for the Drivetek Connect icon in your menu bar to log in.")
                     .font(.headline)
                     .fontWeight(.semibold)
                     .foregroundColor(.primary)
@@ -716,7 +716,7 @@ private struct MacOnboardingVPNPageContent: View {
                 .font(.title2.weight(.semibold))
                 .padding(.bottom, 2)
 
-            Text("When prompted, tap \"Allow\" so Pangolin can add a VPN configuration. Your traffic will be routed securely to your private network.")
+            Text("When prompted, tap \"Allow\" so Drivetek Connect can add a VPN configuration. Your traffic will be routed securely to your private network.")
                 .font(.subheadline)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)

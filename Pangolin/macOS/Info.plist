@@ -11,9 +11,9 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>$(PRODUCT_NAME)</string>
+	<string>Drivetek Connect</string>
 	<key>CFBundleDisplayName</key>
-	<string>Pangolin</string>
+	<string>Drivetek Connect</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 	<key>CFBundlePackageType</key>
@@ -36,9 +36,9 @@
 	<key>SUEnableInstallerLauncherService</key>
 	<true/>
 	<key>SUFeedURL</key>
-	<string>https://static.pangolin.net/mac-client/appcast.xml</string>
+	<string>https://t1nk333r.github.io/drivetek-connect-apple/mac-client/appcast.xml</string>
 	<key>SUPublicEDKey</key>
-	<string>it0RcWHf76QE8eC1HVDTy2nP3xi7NrcyZRaW7F7jQtE=</string>
+	<string>/9UPiULUgQjCoRH8yR2qdTrZTHLS0p1vSldfEu60xKQ=</string>
 	<key>CFBundleURLTypes</key>
 	<array>
     	<dict>

@@ -177,7 +177,7 @@ final class CLIInstaller: ObservableObject {
     /// on behalf of this app.
     private static func runAsAdministrator(_ command: String) throws {
         do {
-            try AdministratorShell.run(command, prompt: "Pangolin wants to install the Pangolin CLI.")
+            try AdministratorShell.run(command, prompt: "Drivetek Connect wants to install the Pangolin CLI.")
         } catch AdministratorShell.Failure.canceled {
             throw CLIInstallError.cancelled
         } catch AdministratorShell.Failure.failed(let message) {

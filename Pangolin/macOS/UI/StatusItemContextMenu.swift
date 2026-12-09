@@ -36,7 +36,7 @@ final class StatusItemContextMenu: NSObject {
 
         let menu = NSMenu()
         let quit = NSMenuItem(
-            title: "Quit Pangolin", action: #selector(quitCompletely), keyEquivalent: "q")
+            title: "Quit Drivetek Connect", action: #selector(quitCompletely), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
 

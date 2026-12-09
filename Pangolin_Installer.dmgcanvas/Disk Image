@@ -1,6 +1,6 @@
 {
   "diskImage" : {
-    "appleID" : "numbat@fossorial.io",
+    "appleID" : "",
     "autoopen" : true,
     "background" : {
       "layoutObjects" : [
@@ -8,7 +8,7 @@
       ],
       "type" : 3
     },
-    "codeSigningIdentityString" : "5665EF63BD87774BF864AAC8FE662485307AAA2A",
+    "codeSigningIdentityString" : "",
     "iconPreviewVisible" : false,
     "iconSize" : 150,
     "itemInfoVisible" : false,
@@ -18,14 +18,14 @@
     ],
     "nameFontSize" : 12,
     "statusBarVisible" : false,
-    "suggestedDiskImageName" : "Pangolin_Installer_0.8.4.dmg",
-    "teamID" : "4668XHFAHF",
+    "suggestedDiskImageName" : "Drivetek_Connect.dmg",
+    "teamID" : "8747CCQ38T",
     "toolbarVisible" : false,
     "uid" : "knbwdghzqp",
     "validationScheme" : 2,
     "viewLayout" : 0,
     "volumeIcon" : "volumeIcon",
-    "volumeName" : "Pangolin Installer",
+    "volumeName" : "Drivetek Connect",
     "volumeSize" : 0,
     "volumeSizeOption" : "Automatic",
     "windowContentHeight" : 360,
@@ -39,12 +39,12 @@
         "relativeFilePath" : "..\/..\/..\/..\/Applications"
       },
       {
-        "filePath" : "\/Users\/miloschwartz\/Downloads\/Pangolin\/Pangolin.app",
+        "filePath" : "\/Applications\/Drivetek Connect.app",
         "iconSize" : 100,
         "invisible" : false,
         "isAnAlias" : false,
         "location" : "{168, 180}",
-        "relativeFilePath" : "..\/..\/Downloads\/Pangolin\/Pangolin.app"
+        "relativeFilePath" : "..\/..\/..\/..\/Applications\/Drivetek Connect.app"
       }
     ],
     "windowContentWidth" : 600,
