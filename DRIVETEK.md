@@ -3,8 +3,9 @@
 A rebranded build of the [Pangolin Apple client](https://github.com/fosrl/apple)
 (AGPL-3.0, © Fossorial, Inc.) for Drivetek's self-hosted Pangolin at
 `pangolin.aloqaili.xyz`. The `drivetek` branch carries the rebrand on top of
-upstream; `main` follows upstream. Only the iOS targets are meant to be built;
-the macOS targets carry the new IDs but are untested.
+upstream; `main` follows upstream. The iOS app is built and installed on an
+iPhone. The macOS app is rebranded and has a release workflow, but has never
+been built or run (see [macOS](#macos)).
 
 ## What differs from upstream
 
@@ -81,6 +82,100 @@ xtool install omarchy-xtool/xtool/PangoliniOS.app
 the asset catalog and the icon together, as Xcode does. `xtool install`
 registers the App IDs with their App Group and Network Extension capabilities,
 makes development profiles, signs and installs.
+
+## macOS
+
+**Unbuilt and untested.** terra was unreachable on 9 Dec 2026, so none of
+this has been compiled: the Swift edits are string literals and one About
+section copied from iOS, checked on Linux only. Build it on terra (or run the
+release workflow) before relying on it.
+
+The `Pangolin` scheme builds a menu-bar app `sa.drivetek.connect` that
+embeds the system extension `sa.drivetek.connect.PacketTunnel`
+(`packet-tunnel-provider-systemextension`), App Group
+`group.sa.drivetek.connect`, team `8747CCQ38T`, signed Developer ID with
+manual profiles named `Drivetek Connect Developer ID` and
+`Drivetek Connect Tunnel Developer ID`.
+
+What changed for macOS:
+
+- `CFBundleName` and `CFBundleDisplayName` are "Drivetek Connect" (menu bar,
+  Login Items, the system-extension and VPN prompts, Sparkle's dialogs). The
+  extension's usage description names Drivetek Connect.
+- Window, menu, onboarding and settings text that means the app now says
+  Drivetek Connect: "Drivetek Connect Setup", "Quit Drivetek Connect",
+  "Welcome to Drivetek Connect", the login-item and VPN/extension prompts, and
+  the CLI installer's administrator prompt ("Drivetek Connect wants to install
+  the Pangolin CLI.").
+- The menu-bar icon (normal, dimmed, three loading frames) and the onboarding
+  "look for this icon" picture are the monochrome Drivetek D from the iOS
+  control symbol; the onboarding screenshots of the extension and VPN prompts
+  show Drivetek Connect, its icon and `sa.drivetek.connect.PacketTunnel`.
+- About (Settings) and the menu's More section link the source:
+  "Source (AGPL-3.0)" → this fork.
+- `Pangolin_Installer.dmgcanvas` (DMG Canvas, not used by CI) has the D
+  volume icon, volume name "Drivetek Connect", team `8747CCQ38T`, and no
+  longer carries Fossorial's Apple ID or signing identity.
+- Xcode still names the product `Pangolin.app` (the target keeps its upstream
+  name); the release workflow renames the exported bundle to
+  `Drivetek Connect.app`, which leaves its signature intact.
+
+What stays stock, as on iOS: the device-auth name "Pangolin macOS Client",
+the tunnel agent "Pangolin macOS", the `pangolin://` URL scheme, the keychain
+service `Pangolin: pangolin-macOS`, `~/Library/Application Support/Pangolin`
+and `/Library/Logs/Pangolin`, Swift type and file names. Text about the
+server or upstream products also stays: "Pangolin Cloud", "your own Pangolin
+server", "Pangolin resource", "How Pangolin Works", the pangolin.net links,
+and the **Pangolin CLI** (the installer still downloads upstream's
+`pangolin-cli` and installs the `pangolin` command).
+
+### Updates (Sparkle)
+
+The app checks `https://t1nk333r.github.io/drivetek-connect-apple/mac-client/appcast.xml`
+(GitHub Pages from the `gh-pages` branch, root) and accepts only archives
+signed with the Drivetek EdDSA key, never Pangolin's:
+
+- `SUPublicEDKey` = `/9UPiULUgQjCoRH8yR2qdTrZTHLS0p1vSldfEu60xKQ=`
+- private key: `~/.config/drivetek-connect/sparkle_ed25519.key` on luna
+  (base64 of the 32-byte Ed25519 seed, the format `sign_update --ed-key-file`
+  reads), and repository secret `SPARKLE_ED_PRIVATE_KEY`. Losing it means
+  shipping a release with a new public key that existing installs reject, so
+  keep the file with the Android keystore backups.
+
+`gh-pages` holds an empty feed until the first release, so "Check for
+Updates" reports up to date rather than an error.
+
+### Releases
+
+`.github/workflows/drivetek-macos-release.yml` runs on a `dtc-mac-X.Y.Z` or
+`dtc-mac-X.Y.Z-rc.N` tag (or by hand with an existing tag) on `macos-latest`:
+`make build`, archive of the `Pangolin` scheme with `MARKETING_VERSION=X.Y.Z`
+and build number `X·1000000 + Y·10000 + Z·100 + (N, or 99 for a final)`,
+Developer ID export, notarization of the app and of the DMG, Sparkle
+signature, a GitHub release with `Drivetek_Connect-X.Y.Z.dmg` (prerelease
+for `-rc.`), and for final tags the new item in `mac-client/appcast.xml`
+on `gh-pages` (`scripts/drivetek-appcast.py`). It stops at the first step
+if a secret is missing, since an unsigned system-extension app cannot run.
+
+```sh
+git tag dtc-mac-0.15.0 && git push origin dtc-mac-0.15.0
+```
+
+Secrets it needs besides `SPARKLE_ED_PRIVATE_KEY` (set):
+
+| Secret | What it is and where it comes from |
+|---|---|
+| `MACOS_DEVELOPER_ID_P12_B64` | The "Developer ID Application: … (8747CCQ38T)" certificate **with its private key**. On terra, Keychain Access → My Certificates → right-click → Export… as `.p12` with a password (create the certificate first in Xcode → Settings → Accounts → Manage Certificates if it is missing; only the team's Account Holder can). `base64 -i DeveloperID.p12 \| pbcopy` |
+| `MACOS_DEVELOPER_ID_P12_PASSWORD` | The password chosen for that export |
+| `MACOS_PROFILE_APP_B64` | Developer ID provisioning profile for `sa.drivetek.connect` with the Network Extension (packet tunnel), System Extension and App Groups (`group.sa.drivetek.connect`) capabilities. developer.apple.com → Profiles → + → Developer ID; download and `base64 -i file.provisionprofile` |
+| `MACOS_PROFILE_EXT_B64` | The same for `sa.drivetek.connect.PacketTunnel` (Network Extension, App Groups) |
+| `APPSTORE_API_KEY_P8_B64` | App Store Connect → Users and Access → Integrations → Team Keys → + (role Developer is enough for notarization); `base64 -i AuthKey_XXXX.p8`. The key downloads once only |
+| `APPSTORE_API_KEY_ID` | That key's ID |
+| `APPSTORE_API_ISSUER_ID` | The Issuer ID shown above the keys |
+
+Set each with `gh secret set NAME -R t1nk333r/drivetek-connect-apple < file`
+(or paste at the prompt). The profiles may have any name: the workflow reads
+it from the profile and points the project at it.
 
 ## Taking a new upstream release
 

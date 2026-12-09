@@ -1,0 +1,324 @@
+# Builds, signs, notarizes and publishes the Drivetek Connect macOS app.
+#
+# Tag dtc-mac-X.Y.Z (or dtc-mac-X.Y.Z-rc.N) on the drivetek branch, or run it
+# by hand with an existing tag. The app is a Developer ID build with a packet
+# tunnel system extension, which macOS refuses to load unless both are signed
+# with Developer ID profiles and notarized, so the job stops at the start when
+# any signing secret is missing. DRIVETEK.md says how to export them.
+#
+# Output: a notarized DMG on the GitHub release for the tag, signed for
+# Sparkle with SPARKLE_ED_PRIVATE_KEY, and (for non-rc tags) the appcast at
+# https://t1nk333r.github.io/drivetek-connect-apple/mac-client/appcast.xml on
+# the gh-pages branch.
+
+name: Drivetek macOS release
+
+on:
+  push:
+    tags:
+      - "dtc-mac-*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to build, e.g. dtc-mac-0.15.0"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: drivetek-macos-release
+  cancel-in-progress: false
+
+env:
+  SPARKLE_VERSION: "2.10.1"
+  SPARKLE_SHA256: "1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27"
+  APP_NAME: "Drivetek Connect"
+  APP_BUNDLE_ID: "sa.drivetek.connect"
+  EXT_BUNDLE_ID: "sa.drivetek.connect.PacketTunnel"
+  TEAM_ID: "8747CCQ38T"
+  PAGES_URL: "https://t1nk333r.github.io/drivetek-connect-apple"
+
+jobs:
+  release:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      MACOS_DEVELOPER_ID_P12_B64: ${{ secrets.MACOS_DEVELOPER_ID_P12_B64 }}
+      MACOS_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_P12_PASSWORD }}
+      MACOS_PROFILE_APP_B64: ${{ secrets.MACOS_PROFILE_APP_B64 }}
+      MACOS_PROFILE_EXT_B64: ${{ secrets.MACOS_PROFILE_EXT_B64 }}
+      APPSTORE_API_KEY_P8_B64: ${{ secrets.APPSTORE_API_KEY_P8_B64 }}
+      APPSTORE_API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+      APPSTORE_API_ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+      SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+    steps:
+      - name: Check the tag and the signing secrets
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^dtc-mac-([0-9]+)\.([0-9]+)\.([0-9]+)(-rc\.([0-9]+))?$ ]]; then
+            echo "::error::Tag '$TAG' is not dtc-mac-X.Y.Z or dtc-mac-X.Y.Z-rc.N"
+            exit 1
+          fi
+          major=${BASH_REMATCH[1]} minor=${BASH_REMATCH[2]} patch=${BASH_REMATCH[3]} rc=${BASH_REMATCH[5]:-}
+          missing=""
+          for name in MACOS_DEVELOPER_ID_P12_B64 MACOS_DEVELOPER_ID_P12_PASSWORD \
+                      MACOS_PROFILE_APP_B64 MACOS_PROFILE_EXT_B64 \
+                      APPSTORE_API_KEY_P8_B64 APPSTORE_API_KEY_ID APPSTORE_API_ISSUER_ID \
+                      SPARKLE_ED_PRIVATE_KEY; do
+            [ -n "${!name:-}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing. An unsigned or un-notarized build cannot load its system extension, so there is nothing useful to publish. DRIVETEK.md (macOS releases) says how to export each one."
+            exit 1
+          fi
+          version="$major.$minor.$patch"
+          # Sparkle compares CFBundleVersion, so it has to grow with every
+          # release; an rc sorts below its final release.
+          build=$(( major * 1000000 + minor * 10000 + patch * 100 + ${rc:-99} ))
+          {
+            echo "VERSION=$version"
+            echo "DISPLAY_VERSION=${version}${rc:+-rc.$rc}"
+            echo "BUILD_NUMBER=$build"
+            echo "PRERELEASE=$([ -n "$rc" ] && echo true || echo false)"
+            echo "DMG_NAME=Drivetek_Connect-${version}${rc:+-rc.$rc}.dmg"
+          } >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: PangolinGo/go.mod
+          cache-dependency-path: PangolinGo/go.sum
+
+      - name: Select the newest stable Xcode
+        run: |
+          set -euo pipefail
+          xcode=$(ls -d /Applications/Xcode_*.app | grep -v -i -E 'beta|_rc' | sort -V | tail -1)
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+
+      - name: Build the Go tunnel library
+        run: make build
+
+      - name: Install the signing certificate and profiles
+        run: |
+          set -euo pipefail
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password=$(uuidgen)
+          echo "KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+
+          umask 077
+          echo "$MACOS_DEVELOPER_ID_P12_B64" | base64 --decode > "$RUNNER_TEMP/developer-id.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/developer-id.p12" -k "$keychain" -f pkcs12 \
+            -P "$MACOS_DEVELOPER_ID_P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/developer-id.p12"
+          identity=$(security find-identity -v -p codesigning "$keychain" \
+            | grep "Developer ID Application" | grep "($TEAM_ID)" | head -1 | sed -E 's/.*"(.*)"/\1/')
+          if [ -z "$identity" ]; then
+            echo "::error::MACOS_DEVELOPER_ID_P12_B64 holds no Developer ID Application identity for team $TEAM_ID"
+            exit 1
+          fi
+          echo "SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
+
+          # Profiles go where both older and newer Xcodes look for them.
+          dir1="$HOME/Library/MobileDevice/Provisioning Profiles"
+          dir2="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          mkdir -p "$dir1" "$dir2"
+          install_profile() { # <base64> <expected bundle id> <env var for its name>
+            local file="$RUNNER_TEMP/$3.provisionprofile" plist="$RUNNER_TEMP/$3.plist"
+            echo "$1" | base64 --decode > "$file"
+            security cms -D -i "$file" > "$plist"
+            local app_id uuid name
+            app_id=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.application-identifier' "$plist")
+            uuid=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$plist")
+            name=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$plist")
+            if [ "$app_id" != "$TEAM_ID.$2" ]; then
+              echo "::error::The $3 profile is for $app_id, expected $TEAM_ID.$2"
+              exit 1
+            fi
+            cp "$file" "$dir1/$uuid.provisionprofile"
+            cp "$file" "$dir2/$uuid.provisionprofile"
+            echo "$3=$name" >> "$GITHUB_ENV"
+            echo "$3: $name ($uuid)"
+          }
+          install_profile "$MACOS_PROFILE_APP_B64" "$APP_BUNDLE_ID" APP_PROFILE_NAME
+          install_profile "$MACOS_PROFILE_EXT_B64" "$EXT_BUNDLE_ID" EXT_PROFILE_NAME
+
+      - name: Point the project at the installed profiles
+        # The project names the profiles "Drivetek Connect Developer ID" and
+        # "Drivetek Connect Tunnel Developer ID"; use whatever the secrets hold.
+        run: |
+          python3 - <<'EOF'
+          import os, pathlib
+          p = pathlib.Path("Pangolin.xcodeproj/project.pbxproj")
+          s = p.read_text()
+          for old, env in (("Drivetek Connect Developer ID", "APP_PROFILE_NAME"),
+                           ("Drivetek Connect Tunnel Developer ID", "EXT_PROFILE_NAME")):
+              key = f'"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = "{old}";'
+              assert s.count(key) == 2, (key, s.count(key))
+              new = os.environ[env].replace("\\", "\\\\").replace('"', '\\"')
+              s = s.replace(key, f'"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = "{new}";')
+          p.write_text(s)
+          EOF
+
+      - name: Archive
+        run: |
+          set -euo pipefail
+          xcodebuild archive \
+            -project Pangolin.xcodeproj \
+            -scheme Pangolin \
+            -configuration Release \
+            -destination 'generic/platform=macOS' \
+            -archivePath "$RUNNER_TEMP/Pangolin.xcarchive" \
+            MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            OTHER_CODE_SIGN_FLAGS="--keychain $KEYCHAIN"
+
+      - name: Export the Developer ID app
+        run: |
+          set -euo pipefail
+          plist="$RUNNER_TEMP/ExportOptions.plist"
+          /usr/libexec/PlistBuddy -c "Add :method string developer-id" \
+            -c "Add :signingStyle string manual" \
+            -c "Add :teamID string $TEAM_ID" \
+            -c "Add :signingCertificate string Developer ID Application" \
+            -c "Add :provisioningProfiles dict" \
+            -c "Add :provisioningProfiles:$APP_BUNDLE_ID string $APP_PROFILE_NAME" \
+            -c "Add :provisioningProfiles:$EXT_BUNDLE_ID string $EXT_PROFILE_NAME" \
+            "$plist"
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Pangolin.xcarchive" \
+            -exportOptionsPlist "$plist" \
+            -exportPath "$RUNNER_TEMP/export"
+          # The target keeps its upstream name, so Xcode exports Pangolin.app. The
+          # bundle's directory name is not part of its signature; ship it under
+          # the Drivetek name.
+          mkdir -p "$RUNNER_TEMP/dmg"
+          app="$RUNNER_TEMP/dmg/$APP_NAME.app"
+          mv "$RUNNER_TEMP/export/Pangolin.app" "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          ext="$app/Contents/Library/SystemExtensions/$EXT_BUNDLE_ID.systemextension"
+          if ! codesign -d --entitlements - --xml "$ext" 2>/dev/null | grep -q packet-tunnel-provider-systemextension; then
+            echo "::error::$ext is missing or lacks the packet-tunnel-provider-systemextension entitlement"
+            exit 1
+          fi
+          echo "APP_PATH=$app" >> "$GITHUB_ENV"
+
+      - name: Notarize the app
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/AuthKey_$APPSTORE_API_KEY_ID.p8"
+          echo "$APPSTORE_API_KEY_P8_B64" | base64 --decode > "$key"
+          echo "NOTARY_KEY=$key" >> "$GITHUB_ENV"
+          notarize() { # <file>; uses $key
+            local out="$RUNNER_TEMP/notary.json" id status
+            xcrun notarytool submit "$1" --key "$key" --key-id "$APPSTORE_API_KEY_ID" \
+              --issuer "$APPSTORE_API_ISSUER_ID" --wait --output-format json > "$out" || true
+            cat "$out"
+            id=$(plutil -extract id raw "$out" 2>/dev/null || true)
+            status=$(plutil -extract status raw "$out" 2>/dev/null || true)
+            if [ "$status" != "Accepted" ]; then
+              if [ -n "$id" ]; then
+                xcrun notarytool log "$id" --key "$key" --key-id "$APPSTORE_API_KEY_ID" \
+                  --issuer "$APPSTORE_API_ISSUER_ID" || true
+              fi
+              echo "::error::Notarization of $(basename "$1") ended with '${status:-no result}'"
+              exit 1
+            fi
+          }
+          declare -f notarize > "$RUNNER_TEMP/notarize.sh"
+          ditto -c -k --keepParent "$APP_PATH" "$RUNNER_TEMP/app.zip"
+          notarize "$RUNNER_TEMP/app.zip"
+          xcrun stapler staple "$APP_PATH"
+
+      - name: Build, sign and notarize the DMG
+        run: |
+          set -euo pipefail
+          key="$NOTARY_KEY"
+          source "$RUNNER_TEMP/notarize.sh"
+          mkdir -p dist
+          ln -s /Applications "$RUNNER_TEMP/dmg/Applications"
+          hdiutil create -volname "$APP_NAME" -srcfolder "$RUNNER_TEMP/dmg" -ov -format UDZO "dist/$DMG_NAME"
+          codesign --sign "$SIGNING_IDENTITY" --keychain "$KEYCHAIN" --timestamp "dist/$DMG_NAME"
+          notarize "dist/$DMG_NAME"
+          xcrun stapler staple "dist/$DMG_NAME"
+          spctl --assess --type open --context context:primary-signature --verbose=2 "dist/$DMG_NAME"
+
+      - name: Sign the DMG for Sparkle
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/sparkle.tar.xz" \
+            "https://github.com/sparkle-project/Sparkle/releases/download/$SPARKLE_VERSION/Sparkle-$SPARKLE_VERSION.tar.xz"
+          echo "$SPARKLE_SHA256  $RUNNER_TEMP/sparkle.tar.xz" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/sparkle"
+          tar -xJf "$RUNNER_TEMP/sparkle.tar.xz" -C "$RUNNER_TEMP/sparkle"
+          umask 077
+          printf '%s\n' "$SPARKLE_ED_PRIVATE_KEY" > "$RUNNER_TEMP/sparkle_ed25519.key"
+          signature=$("$RUNNER_TEMP/sparkle/bin/sign_update" --ed-key-file "$RUNNER_TEMP/sparkle_ed25519.key" "dist/$DMG_NAME")
+          rm -f "$RUNNER_TEMP/sparkle_ed25519.key"
+          echo "$signature"
+          echo "SPARKLE_SIGNATURE=$signature" >> "$GITHUB_ENV"
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "dist/$DMG_NAME" --clobber
+          else
+            prerelease=""
+            [ "$PRERELEASE" = true ] && prerelease="--prerelease"
+            gh release create "$TAG" "dist/$DMG_NAME" --verify-tag $prerelease \
+              --title "$APP_NAME $DISPLAY_VERSION for macOS" \
+              --notes "Drivetek Connect $DISPLAY_VERSION for macOS (build $BUILD_NUMBER), signed with Developer ID and notarized. Installed copies update themselves through Sparkle. Source (AGPL-3.0): https://github.com/$GITHUB_REPOSITORY, a rebrand of the Pangolin client."
+          fi
+
+      - name: Publish the appcast to gh-pages
+        if: env.PRERELEASE == 'false'
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          pages="$RUNNER_TEMP/pages"
+          if git ls-remote --exit-code --heads origin gh-pages > /dev/null; then
+            git fetch --depth 1 origin gh-pages
+            git worktree add --detach "$pages" FETCH_HEAD
+          else
+            git worktree add --orphan -b gh-pages "$pages"
+            printf '<!doctype html>\n<title>Drivetek Connect</title>\n<p>Update feed for <a href="https://github.com/%s">Drivetek Connect</a>.</p>\n' \
+              "$GITHUB_REPOSITORY" > "$pages/index.html"
+            touch "$pages/.nojekyll"
+          fi
+          mkdir -p "$pages/mac-client"
+          python3 scripts/drivetek-appcast.py \
+            --appcast "$pages/mac-client/appcast.xml" \
+            --signature "$SPARKLE_SIGNATURE" \
+            --url "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$DMG_NAME" \
+            --version "$BUILD_NUMBER" \
+            --short-version "$VERSION" \
+            --minimum-system-version "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$APP_PATH/Contents/Info.plist")" \
+            --release-notes "https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" \
+            --link "$PAGES_URL/mac-client/appcast.xml"
+          cd "$pages"
+          git add -A
+          git commit -m "appcast: Drivetek Connect $VERSION ($BUILD_NUMBER)"
+          git push origin HEAD:gh-pages
+
+      - name: Remove the signing keychain and keys
+        if: always()
+        run: |
+          if [ -n "${KEYCHAIN:-}" ]; then security delete-keychain "$KEYCHAIN" || true; fi
+          rm -f "$RUNNER_TEMP"/*.p8 "$RUNNER_TEMP"/*.p12 "$RUNNER_TEMP"/sparkle_ed25519.key
