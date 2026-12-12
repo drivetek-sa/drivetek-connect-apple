@@ -161,6 +161,15 @@ if a secret is missing, since an unsigned system-extension app cannot run.
 git tag dtc-mac-0.15.0 && git push origin dtc-mac-0.15.0
 ```
 
+When GitHub has no Apple silicon runner free (a run fails with "The job was not
+acquired by Runner of type hosted"), build the same tag on an Intel runner. The
+Go library and the app are universal (arm64 and x86_64) on either:
+
+```sh
+gh workflow run drivetek-macos-release.yml -R t1nk333r/drivetek-connect-apple \
+  --ref drivetek -f tag=dtc-mac-0.15.0 -f runner=macos-15-intel
+```
+
 Secrets it needs besides `SPARKLE_ED_PRIVATE_KEY` (set):
 
 | Secret | What it is and where it comes from |

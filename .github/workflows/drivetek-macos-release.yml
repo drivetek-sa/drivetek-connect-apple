@@ -23,6 +23,14 @@ on:
         description: "Existing tag to build, e.g. dtc-mac-0.15.0"
         required: true
         type: string
+      runner:
+        description: "Runner. The app is universal either way; use macos-15-intel when Apple silicon runners are short."
+        required: false
+        default: macos-latest
+        type: choice
+        options:
+          - macos-latest
+          - macos-15-intel
 
 permissions:
   contents: write
@@ -42,7 +50,7 @@ env:
 
 jobs:
   release:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 90
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
