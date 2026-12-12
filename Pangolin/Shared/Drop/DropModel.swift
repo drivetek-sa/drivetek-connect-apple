@@ -416,9 +416,9 @@ final class DropModel: ObservableObject {
             do {
                 sendProgress = 0
                 try await client.send(file, to: inbox) { [weak self] done, total in
-                    guard total > 0 else { return }
+                    guard total > 0, let model = self else { return }
                     let fraction = Double(done) / Double(total)
-                    Task { @MainActor in self?.sendProgress = fraction }
+                    Task { @MainActor in model.sendProgress = fraction }
                 }
                 sent += 1
             } catch {
