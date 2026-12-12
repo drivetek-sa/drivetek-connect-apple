@@ -226,6 +226,18 @@ struct SettingsView: View {
                         )
                     }
                 }
+
+                Section {
+                    NavigationLink {
+                        AboutView(isEmbedded: true)
+                    } label: {
+                        SettingsLinkLabel(
+                            title: "About",
+                            subtitle: "Version, source, documentation and logs.",
+                            systemImage: "info.circle"
+                        )
+                    }
+                }
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)

@@ -13,6 +13,7 @@ struct PangolinApp: App {
     @StateObject private var tunnelManager: TunnelManager
     @StateObject private var onboardingStateManager: OnboardingStateManager
     @StateObject private var onboardingViewModel: OnboardingViewModel
+    @StateObject private var dropModel: DropModel
 
     init() {
         let configMgr = ConfigManager()
@@ -63,6 +64,10 @@ struct PangolinApp: App {
         _tunnelManager = StateObject(wrappedValue: tunnelMgr)
         _onboardingStateManager = StateObject(wrappedValue: onboardingState)
         _onboardingViewModel = StateObject(wrappedValue: onboardingVM)
+        _dropModel = StateObject(
+            wrappedValue: DropModel(
+                apiClient: client, authManager: authMgr, accountManager: accountMgr,
+                tunnelManager: tunnelMgr))
     }
 
     var body: some Scene {
@@ -83,7 +88,8 @@ struct PangolinApp: App {
                         authManager: authManager,
                         accountManager: accountManager,
                         tunnelManager: tunnelManager,
-                        apiClient: apiClient
+                        apiClient: apiClient,
+                        dropModel: dropModel
                     )
                 } else {
                     // Show login view when not authenticated
@@ -99,6 +105,7 @@ struct PangolinApp: App {
             .onAppear {
                 Task {
                     await authManager.initialize()
+                    dropModel.start()
                     await onboardingViewModel.refreshPages()
                     await tunnelManager.refreshProviderConfigurationIfOnDemandEnabled()
                     await tunnelManager.updateConnectionStatusForWidget()

@@ -25,6 +25,48 @@ The device-auth application name ("Pangolin iOS Client"), the tunnel agent
 string, the `pangolin://` URL scheme, keychain service names and storage paths
 are unchanged, so the server treats it as the stock client.
 
+## Drop
+
+A Taildrop stand-in, on iOS and macOS, matching the desktop app (Linux and
+Windows). Pangolin connects clients to sites, never to each other, so files
+wait on a small inbox server until the receiving device collects them: dufs
+with one folder per device, published as an org's **private resource named
+`drop`**. Nothing is hard-coded: the app looks for that resource in the
+current org (the launcher API the Resources list uses) and uses its address;
+orgs without one have no Drop. The protocol is pgdrop's (homelab repo,
+`pangolin/drop/`), in `Pangolin/Shared/Drop/`, so this app, the desktop app,
+the `pgdrop` command and the phone shortcuts interoperate.
+
+- **Send:** a send never overwrites (a clash becomes `name (2).ext`), and the
+  upload goes to a hidden `.name.part` that is renamed into place when
+  complete.
+- **Receive:** while connected and Drop is on, the app checks this device's
+  inbox every 3 s. A file is collected once the server's upload list
+  (`/.status/busy`) shows it complete (without a fresh list: after 30 s
+  unchanged), downloaded to a temporary file, checked against the server's
+  SHA-256, saved under a free name and deleted from the server. One
+  notification per batch; the last 20 arrivals are kept (user defaults key
+  `dropReceived`).
+- **Inbox name:** defaults to the device: the Mac's local host name (System
+  Settings → General → Sharing), and on iOS the model name (`iphone`). The
+  app creates its inbox (`MKCOL`) if it is missing. Settings `dropEnabled` and
+  `dropInbox` in the user defaults.
+- **iOS:** a Drop tab (About moved into Settings, so five tabs still fit):
+  each device opens a menu for Photos and Videos or Files. Received files are
+  in Files › On My iPhone › Drivetek Connect (`UIFileSharingEnabled`), and
+  the tab previews them. The app collects only while it is open; there is no
+  share-sheet extension yet (the standalone pgdrop-ios app has one, and
+  adding it here needs a fourth App ID and profile).
+- **macOS:** a Drop section in the menu: "Send File To" → a device → the open
+  panel (titled with the device) → a notification; the last three arrivals
+  (click to show in Finder). Files go to Downloads (`~/Drop` when Downloads
+  can't be written; macOS asks once for Downloads access). Settings →
+  General → Drop has the switch and the inbox name.
+
+On a device that already runs pgdrop's receiver with the same inbox, two
+receivers are safe (whoever deletes first wins; the hash check guards each
+download) but wasteful: stop the other one once the app receives.
+
 ## Build on terra
 
 Needs Xcode with the iOS SDK, Go, and the team signed in under Xcode →

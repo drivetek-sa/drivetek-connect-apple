@@ -6,6 +6,7 @@ enum TabSelection: Int {
     case settings = 2
     case about = 3
     case resources = 4
+    case drop = 5
 }
 
 struct MainView: View {
@@ -14,6 +15,7 @@ struct MainView: View {
     @ObservedObject var accountManager: AccountManager
     @ObservedObject var tunnelManager: TunnelManager
     @ObservedObject var apiClient: APIClient
+    @ObservedObject var dropModel: DropModel
     @State private var showAccountPicker = false
     @State private var showOrganizationPicker = false
     @State private var showExitNodePicker = false
@@ -28,13 +30,14 @@ struct MainView: View {
 
     init(
         configManager: ConfigManager, authManager: AuthManager, accountManager: AccountManager,
-        tunnelManager: TunnelManager, apiClient: APIClient
+        tunnelManager: TunnelManager, apiClient: APIClient, dropModel: DropModel
     ) {
         self.configManager = configManager
         self.authManager = authManager
         self.accountManager = accountManager
         self.tunnelManager = tunnelManager
         self.apiClient = apiClient
+        self.dropModel = dropModel
         _privateResources = StateObject(
             wrappedValue: PrivateResourcesModel(apiClient: apiClient) { [weak authManager] in
                 authManager?.markSessionExpiredFromConnection()
@@ -65,6 +68,14 @@ struct MainView: View {
             .tag(TabSelection.resources)
 
             homeArrangement { sideBySide in
+                DropView(model: dropModel, splitLeadingInset: sideBySide)
+            }
+            .tabItem {
+                Label("Drop", systemImage: "tray.and.arrow.down.fill")
+            }
+            .tag(TabSelection.drop)
+
+            homeArrangement { sideBySide in
                 statusView(splitLeadingInset: sideBySide)
             }
             .tabItem {
@@ -83,14 +94,7 @@ struct MainView: View {
                 Label("Settings", systemImage: "gearshape.fill")
             }
             .tag(TabSelection.settings)
-
-            homeArrangement { sideBySide in
-                AboutView(splitLeadingInset: sideBySide)
-            }
-            .tabItem {
-                Label("About", systemImage: "info.circle")
-            }
-            .tag(TabSelection.about)
+            // About is a page in Settings, so Drop fits in the tab bar without a More tab.
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .sheet(isPresented: $showAccountPicker) {

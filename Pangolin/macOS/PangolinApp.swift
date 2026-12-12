@@ -40,6 +40,7 @@ struct MenuBarIconView: View {
 /// work hangs off this view.
 struct MenuBarLabel: View {
     let authManager: AuthManager
+    let dropModel: DropModel
     @ObservedObject var tunnelManager: TunnelManager
     @ObservedObject var onboardingViewModel: MacOnboardingViewModel
     @Environment(\.openWindow) private var openWindow
@@ -68,6 +69,7 @@ struct MenuBarLabel: View {
             }
             .task {
                 await authManager.initialize()
+                dropModel.start()
                 await tunnelManager.refreshProviderConfigurationIfOnDemandEnabled()
             }
             .task {
@@ -165,6 +167,7 @@ struct PangolinApp: App {
     @StateObject private var tunnelManager: TunnelManager
     @StateObject private var onboardingStateManager: OnboardingStateManager
     @StateObject private var onboardingViewModel: MacOnboardingViewModel
+    @StateObject private var dropModel: DropModel
 
     private let updaterController: SPUStandardUpdaterController
 
@@ -228,6 +231,10 @@ struct PangolinApp: App {
         _tunnelManager = StateObject(wrappedValue: tunnelMgr)
         _onboardingStateManager = StateObject(wrappedValue: onboardingState)
         _onboardingViewModel = StateObject(wrappedValue: onboardingVM)
+        _dropModel = StateObject(
+            wrappedValue: DropModel(
+                apiClient: client, authManager: authMgr, accountManager: accountMgr,
+                tunnelManager: tunnelMgr))
     }
 
     /// Applies present pangolin.json update keys to Sparkle. Absent keys leave Sparkle prefs alone.
@@ -282,12 +289,14 @@ struct PangolinApp: App {
                 apiClient: apiClient,
                 authManager: authManager,
                 tunnelManager: tunnelManager,
+                dropModel: dropModel,
                 updater: updaterController.updater,
                 onboardingViewModel: onboardingViewModel
             )
         } label: {
             MenuBarLabel(
                 authManager: authManager,
+                dropModel: dropModel,
                 tunnelManager: tunnelManager,
                 onboardingViewModel: onboardingViewModel
             )

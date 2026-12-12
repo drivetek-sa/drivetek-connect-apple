@@ -26,6 +26,8 @@
 	<false/>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Drivetek Connect saves files sent to this Mac with Drop in your Downloads folder.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
