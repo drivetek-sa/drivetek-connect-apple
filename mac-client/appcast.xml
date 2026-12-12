@@ -5,5 +5,14 @@
     <link>https://t1nk333r.github.io/drivetek-connect-apple/mac-client/appcast.xml</link>
     <description>Updates for Drivetek Connect</description>
     <language>en</language>
+    <item>
+      <title>Version 0.15.0</title>
+      <pubDate>Sat, 12 Dec 2026 18:15:53 GMT</pubDate>
+      <sparkle:version>150099</sparkle:version>
+      <sparkle:shortVersionString>0.15.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/t1nk333r/drivetek-connect-apple/releases/tag/dtc-mac-0.15.0</sparkle:fullReleaseNotesLink>
+      <enclosure url="https://github.com/t1nk333r/drivetek-connect-apple/releases/download/dtc-mac-0.15.0/Drivetek_Connect-0.15.0.dmg" type="application/octet-stream" sparkle:edSignature="UZ316OLJyU9VFY4/EPOyaaqDyi7QeUdZf0ZGUxYnQz0CZEJ2iGmgDdjKdsZTLgG+Roulc/XdvF9KhN6dbIJ5BQ==" length="14735746" />
+    </item>
   </channel>
 </rss>
