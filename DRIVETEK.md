@@ -85,10 +85,12 @@ makes development profiles, signs and installs.
 
 ## macOS
 
-**Unbuilt and untested.** terra was unreachable on 9 Dec 2026, so none of
-this has been compiled: the Swift edits are string literals and one About
-section copied from iOS, checked on Linux only. Build it on terra (or run the
-release workflow) before relying on it.
+**Released, not yet run.** `dtc-mac-0.15.0` (12 Dec 2026) is the first build:
+release run 49007770820 on a `macos-15-intel` runner (no Apple silicon runner
+was free), Developer ID signed, app and DMG notarized ("Accepted") and stapled,
+`Drivetek_Connect-0.15.0.dmg` on the GitHub release and in the appcast. Not yet
+installed on a Mac, so the system extension, the tunnel and Sparkle updates are
+untested.
 
 The `Pangolin` scheme builds a menu-bar app `sa.drivetek.connect` that
 embeds the system extension `sa.drivetek.connect.PacketTunnel`
