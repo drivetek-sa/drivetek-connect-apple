@@ -9,6 +9,11 @@ struct GeneralSettingsView: View {
     @StateObject private var launchAtLoginManager = LaunchAtLoginManager()
     @State private var showLaunchAtLoginErrorAlert = false
     @AppStorage(PrivateResourcesPreferences.showInMenuKey) private var showsResourcesInMenu = true
+    @AppStorage(DropPreferences.enabledKey) private var dropEnabled = true
+    @AppStorage(DropPreferences.inboxKey) private var dropInbox = ""
+    /// The inbox name being typed; saved on Return or when the window closes, so partial
+    /// names never become inboxes on the server.
+    @State private var dropInboxDraft = ""
 
     var body: some View {
         VStack(spacing: 0) {
@@ -54,6 +59,37 @@ struct GeneralSettingsView: View {
                         }
                     }
 
+                    Section(header: Text("Drop")) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Drop")
+                                    .font(.system(size: 13))
+                                Text("Send files to your other devices and receive theirs in Downloads, when the organization has a private resource named “drop”.")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                            }
+                            Spacer()
+                            Toggle("", isOn: $dropEnabled)
+                                .toggleStyle(.switch)
+                                .labelsHidden()
+                        }
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Inbox Name")
+                                    .font(.system(size: 13))
+                                Text("Other devices send to this name. Press Return to save.")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                            }
+                            Spacer()
+                            TextField("", text: $dropInboxDraft, prompt: Text(DropModel.defaultInbox))
+                                .textFieldStyle(.roundedBorder)
+                                .frame(width: 160)
+                                .onSubmit(saveDropInbox)
+                        }
+                        .disabled(!dropEnabled)
+                    }
+
                     OnDemandActivationSection(
                         configManager: configManager,
                         tunnelManager: tunnelManager
@@ -75,9 +111,17 @@ struct GeneralSettingsView: View {
         }
         .onAppear {
             launchAtLoginManager.refresh()
+            dropInboxDraft = dropInbox
         }
+        .onDisappear(perform: saveDropInbox)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             launchAtLoginManager.refresh()
         }
+    }
+
+    private func saveDropInbox() {
+        let name = DropRules.inboxName(dropInboxDraft)
+        dropInboxDraft = name
+        if name != dropInbox { dropInbox = name }
     }
 }

@@ -77,6 +77,7 @@ struct MenuBarView: View {
     @ObservedObject var apiClient: APIClient
     @ObservedObject var authManager: AuthManager
     @ObservedObject var tunnelManager: TunnelManager
+    @ObservedObject var dropModel: DropModel
     let updater: SPUUpdater
     @ObservedObject var onboardingViewModel: MacOnboardingViewModel
     @ObservedObject private var checkForUpdatesViewModel: CheckForUpdatesViewModel
@@ -101,6 +102,7 @@ struct MenuBarView: View {
         apiClient: APIClient,
         authManager: AuthManager,
         tunnelManager: TunnelManager,
+        dropModel: DropModel,
         updater: SPUUpdater,
         onboardingViewModel: MacOnboardingViewModel,
     ) {
@@ -109,6 +111,7 @@ struct MenuBarView: View {
         self.apiClient = apiClient
         self.authManager = authManager
         self.tunnelManager = tunnelManager
+        self.dropModel = dropModel
         self.updater = updater
         self.onboardingViewModel = onboardingViewModel
         self.checkForUpdatesViewModel = CheckForUpdatesViewModel(updater: updater)
@@ -259,6 +262,7 @@ struct MenuBarView: View {
             showsExitNodeRow,
             showsResourcesSection,
             resourcesCollapsed,
+            showsDropSection,
             accountManager.accounts.isEmpty,
             authManager.sessionExpired,
             authManager.isServerDown,
@@ -291,6 +295,10 @@ struct MenuBarView: View {
             accountSection
             if showsOrganizationSection {
                 organizationSection
+            }
+            if showsDropSection {
+                MenuSeparator()
+                DropMenuSection(model: dropModel, controller: submenus, dismissMenu: dismissMenu)
             }
             if showsResourcesSection {
                 MenuSeparator()
@@ -628,6 +636,12 @@ struct MenuBarView: View {
         resourcesScope != nil && !authManager.isServerDown && !privateResources.isUnsupported
     }
 
+    // MARK: - Drop
+
+    private var showsDropSection: Bool {
+        showsOrganizationSection && !authManager.sessionExpired && dropModel.isAvailable
+    }
+
     // MARK: - Exit node
 
     private static let exitNodeSubmenuID = "exitNode"
@@ -703,6 +717,7 @@ struct MenuBarView: View {
 
     private func handleMenuOpen() async {
         CLIInstaller.shared.refreshInstalled()
+        Task { await dropModel.refreshNow() }
 
         // Accessory menu bar apps often never become active, so didBecomeActive
         // does not refresh the on-demand start blob. Opening the menu does.
