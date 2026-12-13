@@ -17,10 +17,11 @@ been built or run (see [macOS](#macos)).
   - share extension `sa.drivetek.connect.ios.Share` (Drop in the share
     sheet, iOS only)
 
-  Until 13 Dec 2026 the iOS IDs were `sa.drivetek.connect.PangoliniOS` and
-  its children. iOS builds are development builds for Venus only, so the
-  renamed app installs beside the old one: delete the old "Connect" app (its
-  VPN profile goes with it) and sign in again in the new one.
+  Through 1.4 the iOS IDs were `sa.drivetek.connect.PangoliniOS` and its
+  children; the new ones arrive in 1.5. iOS builds are development builds
+  for Venus only, so the renamed app installs beside the old one: delete the
+  old "Connect" app (its VPN profile goes with it) and sign in again in the
+  new one.
 - Name "Connect" on the iOS home screen (`CFBundleDisplayName`, so it isn't
   cut short; the Mac app keeps "Drivetek Connect"), and "Drivetek Connect" in
   the VPN settings, Shortcuts,
@@ -67,8 +68,9 @@ What keeps an upstream name, and why:
 
 ### Migration from the Pangolin names (macOS)
 
-On the first start of 1.4, once and idempotently, logged to the app's log
-(`NameMigration`, before the config or accounts are read):
+On the first start of 1.5 (1.4 is the last version with the old names), once
+and idempotently, logged to the app's log (`NameMigration`, before the config
+or accounts are read):
 
 | What | Before | After |
 |---|---|---|
