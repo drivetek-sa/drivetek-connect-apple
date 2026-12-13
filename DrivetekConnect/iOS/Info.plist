@@ -27,6 +27,9 @@
 		<dict>
 			<key>CFBundleURLSchemes</key>
 			<array>
+				<string>drivetek-connect</string>
+				<!-- The server's device-login success page opens pangolin://; kept only so it
+				     can bring the app back. Nothing of ours links to it. -->
 				<string>pangolin</string>
 			</array>
 		</dict>

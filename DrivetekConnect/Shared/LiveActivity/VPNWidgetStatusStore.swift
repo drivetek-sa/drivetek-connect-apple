@@ -33,8 +33,8 @@ struct VPNWidgetStatusSnapshot: Equatable, Sendable {
 
 /// Deep links used by the Home Screen widget to open the app and toggle VPN.
 enum VPNWidgetDeepLink {
-    static let connect = URL(string: "pangolin://vpn/connect")!
-    static let disconnect = URL(string: "pangolin://vpn/disconnect")!
+    static let connect = URL(string: "drivetek-connect://vpn/connect")!
+    static let disconnect = URL(string: "drivetek-connect://vpn/disconnect")!
 
     enum Action: String {
         case connect
@@ -42,9 +42,9 @@ enum VPNWidgetDeepLink {
     }
 
     static func action(from url: URL) -> Action? {
-        guard url.scheme == "pangolin" else { return nil }
-        // pangolin://vpn/connect  → host=vpn, path=/connect
-        // pangolin:vpn/connect    → path variants
+        guard url.scheme == "drivetek-connect" else { return nil }
+        // drivetek-connect://vpn/connect  → host=vpn, path=/connect
+        // drivetek-connect:vpn/connect    → path variants
         let host = url.host?.lowercased()
         let path = url.path.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         if host == "vpn" {

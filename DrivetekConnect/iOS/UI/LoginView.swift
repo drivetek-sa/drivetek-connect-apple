@@ -393,6 +393,7 @@ struct LoginView: View {
         
         let session = ASWebAuthenticationSession(
             url: url,
+            // The scheme the server's device-login success page opens.
             callbackURLScheme: "pangolin"
         ) { callbackURL, error in
             // Handle callback if needed (for OAuth flows)

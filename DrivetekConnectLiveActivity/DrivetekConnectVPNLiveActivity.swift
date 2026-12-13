@@ -8,7 +8,7 @@ struct DrivetekConnectVPNLiveActivity: Widget {
         ActivityConfiguration(for: DrivetekConnectVPNAttributes.self) { context in
             LiveActivityContentView(context: context)
                 .activitySystemActionForegroundColor(.primary)
-                .widgetURL(URL(string: "pangolin://"))
+                .widgetURL(URL(string: "drivetek-connect://"))
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
@@ -38,7 +38,7 @@ struct DrivetekConnectVPNLiveActivity: Widget {
                 DrivetekConnectLiveActivityLogo(size: Self.islandLogoSize)
                     .frame(width: Self.islandSlotSize, height: Self.islandSlotSize)
             }
-            .widgetURL(URL(string: "pangolin://"))
+            .widgetURL(URL(string: "drivetek-connect://"))
         }
         .supplementalActivityFamilies([.small])
     }
