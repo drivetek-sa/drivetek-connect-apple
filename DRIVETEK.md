@@ -15,7 +15,9 @@ been built or run (see [macOS](#macos)).
   - tunnel `sa.drivetek.connect.PangoliniOS.PacketTunneliOS`
     (`packet-tunnel-provider`)
   - Live Activity `sa.drivetek.connect.PangoliniOS.PangolinLiveActivity`
-- Name "Drivetek Connect" on the home screen, in the VPN settings, Shortcuts,
+- Name "Connect" on the iOS home screen (`CFBundleDisplayName`, so it isn't
+  cut short; the Mac app keeps "Drivetek Connect"), and "Drivetek Connect" in
+  the VPN settings, Shortcuts,
   widgets and Live Activity. The Drivetek "D" is the app icon (Icon Composer
   `pangolin-app-icon.icon`), the Live Activity mark and the control symbol. The
   "DRIVETEK." wordmark replaces the logo, and teal `#00B8A9` is the accent
