@@ -3,7 +3,7 @@ import UIKit
 import AuthenticationServices
 
 enum HostingOption {
-    case cloud
+    case drivetek
     case selfHosted
 }
 
@@ -123,15 +123,15 @@ struct LoginView: View {
     private var hostingSelectionView: some View {
         VStack(spacing: 16) {
             Button(action: {
-                hostingOption = .cloud
-                // Immediately start device auth flow for cloud
+                hostingOption = .drivetek
+                // Immediately start device auth flow for Drivetek's server
                 performLogin()
             }) {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Pangolin Cloud")
+                        Text("Drivetek")
                             .font(.headline)
-                        Text("app.pangolin.net")
+                        Text("p.aloqaili.xyz")
                             .font(.subheadline)
                             .foregroundColor(.secondary)
                     }
@@ -148,10 +148,10 @@ struct LoginView: View {
 
             Button(action: {
                 hostingOption = .selfHosted
-                // Prefill with saved hostname if it exists and is not cloud
+                // Prefill with saved hostname if it exists and is not Drivetek's
                 let savedHostname = accountManager.activeAccount?.hostname ?? ""
 
-                if !savedHostname.isEmpty && savedHostname != "https://app.pangolin.net" {
+                if !savedHostname.isEmpty && !ConfigManager.isDefaultServer(savedHostname) {
                     selfHostedURL = savedHostname
                 }
             }) {
@@ -213,9 +213,9 @@ struct LoginView: View {
                 }
             } else {
                 VStack(spacing: 8) {
-                    Text("Pangolin Cloud")
+                    Text("Drivetek")
                         .font(.headline)
-                    Text("app.pangolin.net")
+                    Text("p.aloqaili.xyz")
                         .font(.body)
                         .foregroundColor(.secondary)
                 }
@@ -316,7 +316,7 @@ struct LoginView: View {
     }
 
     private var isReadyToLogin: Bool {
-        if hostingOption == .cloud {
+        if hostingOption == .drivetek {
             return true
         } else if hostingOption == .selfHosted {
             return !selfHostedURL.trimmingCharacters(in: .whitespaces).isEmpty
@@ -325,8 +325,8 @@ struct LoginView: View {
     }
 
     private func getCurrentHostname() -> String {
-        if hostingOption == .cloud {
-            return "https://app.pangolin.net"
+        if hostingOption == .drivetek {
+            return ConfigManager.defaultHostname
         } else if hostingOption == .selfHosted {
             let url = selfHostedURL.trimmingCharacters(in: .whitespaces)
             if !url.isEmpty {
@@ -348,8 +348,8 @@ struct LoginView: View {
 
         // Determine hostname to use for login
         let hostname: String?
-        if hostingOption == .cloud {
-            hostname = "https://app.pangolin.net"
+        if hostingOption == .drivetek {
+            hostname = ConfigManager.defaultHostname
         } else if hostingOption == .selfHosted {
             let url = selfHostedURL.trimmingCharacters(in: .whitespaces)
             if url.isEmpty {

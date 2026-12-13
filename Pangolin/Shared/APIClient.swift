@@ -123,9 +123,9 @@ class APIClient: ObservableObject {
     private static func normalizeBaseURL(_ url: String) -> String {
         var normalized = url.trimmingCharacters(in: .whitespaces)
         
-        // If empty, return default
+        // If empty, use Drivetek's server
         if normalized.isEmpty {
-            return "https://app.pangolin.net"
+            return ConfigManager.defaultHostname
         }
         
         if !normalized.hasPrefix("http://") && !normalized.hasPrefix("https://") {

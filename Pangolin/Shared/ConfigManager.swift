@@ -12,7 +12,18 @@ class ConfigManager: ObservableObject {
     @Published private(set) var activeOrgName: String?
     @Published private(set) var serverSettings: ClientSettings?
 
-    static let defaultHostname = "https://app.pangolin.net"
+    /// Drivetek's server, built in where upstream has Pangolin Cloud.
+    static let defaultHostname = "https://p.aloqaili.xyz"
+    /// The server's earlier name; its API still answers there.
+    private static let formerDefaultHostname = "https://pangolin.aloqaili.xyz"
+
+    /// Whether hostname is Drivetek's built-in server, under its current or
+    /// its earlier name, so accounts saved under either count as Drivetek.
+    static func isDefaultServer(_ hostname: String) -> Bool {
+        let h = hostname.trimmingCharacters(in: .whitespaces)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/")).lowercased()
+        return h == defaultHostname || h == formerDefaultHostname
+    }
 
     private let configPath: URL
     static let defaultTunnelMTU = 1280

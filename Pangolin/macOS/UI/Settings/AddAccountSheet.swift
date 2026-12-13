@@ -14,11 +14,11 @@ struct AddAccountSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private enum Server: Hashable {
-        case cloud
+        case drivetek
         case selfHosted
     }
 
-    @State private var server: Server = .cloud
+    @State private var server: Server = .drivetek
     @State private var selfHostedURL = ""
     @State private var loginHostname: String?
     @State private var loginTask: Task<Void, Never>?
@@ -28,7 +28,7 @@ struct AddAccountSheet: View {
     @State private var hasOpenedBrowser = false
     @State private var didCopyCode = false
 
-    private static let cloudHostname = ConfigManager.defaultHostname
+    private static let drivetekHostname = ConfigManager.defaultHostname
 
     init(authManager: AuthManager, accountManager: AccountManager, initialHostname: String?) {
         self.authManager = authManager
@@ -109,11 +109,11 @@ struct AddAccountSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             header(
                 title: "Add Account",
-                subtitle: "Log in to Pangolin Cloud or to your own Pangolin server.")
+                subtitle: "Log in to Drivetek or to your own Pangolin server.")
 
             Picker("Server", selection: $server) {
-                serverOption(title: "Pangolin Cloud", detail: "app.pangolin.net")
-                    .tag(Server.cloud)
+                serverOption(title: "Drivetek", detail: "p.aloqaili.xyz")
+                    .tag(Server.drivetek)
                 serverOption(title: "Self-hosted or dedicated", detail: "Your organization's Pangolin server")
                     .tag(Server.selfHosted)
             }
@@ -313,8 +313,8 @@ struct AddAccountSheet: View {
     private func prepare() {
         if let initialHostname {
             // Renewing a known account: skip the server choice.
-            if initialHostname == Self.cloudHostname {
-                server = .cloud
+            if ConfigManager.isDefaultServer(initialHostname) {
+                server = .drivetek
             } else {
                 server = .selfHosted
                 selfHostedURL = initialHostname
@@ -324,7 +324,7 @@ struct AddAccountSheet: View {
         }
 
         // Offer the active self-hosted server, handy for adding a second user.
-        if let hostname = accountManager.activeAccount?.hostname, hostname != Self.cloudHostname {
+        if let hostname = accountManager.activeAccount?.hostname, !ConfigManager.isDefaultServer(hostname) {
             selfHostedURL = hostname
         }
     }
@@ -341,8 +341,8 @@ struct AddAccountSheet: View {
 
     private func continueLogin() {
         switch server {
-        case .cloud:
-            startLogin(hostname: Self.cloudHostname)
+        case .drivetek:
+            startLogin(hostname: Self.drivetekHostname)
         case .selfHosted:
             guard let hostname = normalizedSelfHostedURL else { return }
             startLogin(hostname: hostname)

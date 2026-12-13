@@ -2,7 +2,7 @@
 
 A rebranded build of the [Pangolin Apple client](https://github.com/fosrl/apple)
 (AGPL-3.0, © Fossorial, Inc.) for Drivetek's self-hosted Pangolin at
-`pangolin.aloqaili.xyz`. The `drivetek` branch carries the rebrand on top of
+`p.aloqaili.xyz`. The `drivetek` branch carries the rebrand on top of
 upstream; `main` follows upstream. The iOS app is built and installed on an
 iPhone. The macOS app is rebranded and has a release workflow, but has never
 been built or run (see [macOS](#macos)).
@@ -20,6 +20,12 @@ been built or run (see [macOS](#macos)).
   `pangolin-app-icon.icon`), the Live Activity mark and the control symbol. The
   "DRIVETEK." wordmark replaces the logo, and teal `#00B8A9` is the accent
   colour.
+- The built-in server is Drivetek's, `https://p.aloqaili.xyz`
+  (`ConfigManager.defaultHostname`), in place of Pangolin Cloud, on iOS and
+  macOS. Sign-in offers "Drivetek" or "Self-hosted" with a URL; Pangolin Cloud
+  is gone from the choices but can still be typed as a URL. Accounts saved
+  under the server's earlier name, `pangolin.aloqaili.xyz`, count as Drivetek
+  (`ConfigManager.isDefaultServer`): its API still answers on that name.
 
 The device-auth application name ("Pangolin iOS Client"), the tunnel agent
 string, the `pangolin://` URL scheme, keychain service names and storage paths
@@ -216,8 +222,7 @@ What stays stock, as on iOS: the device-auth name "Pangolin macOS Client",
 the tunnel agent "Pangolin macOS", the `pangolin://` URL scheme, the keychain
 service `Pangolin: pangolin-macOS`, `~/Library/Application Support/Pangolin`
 and `/Library/Logs/Pangolin`, Swift type and file names. Text about the
-server or upstream products also stays: "Pangolin Cloud", "your own Pangolin
-server", "Pangolin resource", "How Pangolin Works", the pangolin.net links,
+server or upstream products also stays: "your own Pangolin server", "Pangolin resource", "How Pangolin Works", the pangolin.net links,
 and the **Pangolin CLI** (the installer still downloads upstream's
 `pangolin-cli` and installs the `pangolin` command).
 

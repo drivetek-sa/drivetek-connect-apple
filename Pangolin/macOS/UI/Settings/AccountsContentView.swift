@@ -114,7 +114,7 @@ struct AccountsContentView: View {
                 .font(.system(size: 22, weight: .semibold))
                 .padding(.top, 16)
 
-            Text("Connect to your organization's private resources by logging in to Pangolin Cloud or your own Pangolin server.")
+            Text("Connect to your organization's private resources by logging in to Drivetek or your own Pangolin server.")
                 .font(.system(size: 13))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
