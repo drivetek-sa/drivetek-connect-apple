@@ -1,13 +1,16 @@
 # Builds, signs, notarizes and publishes the Drivetek Connect macOS app.
 #
-# Tag dtc-mac-X.Y.Z (or dtc-mac-X.Y.Z-rc.N) on the drivetek branch, or run it
-# by hand with an existing tag. The app is a Developer ID build with a packet
+# Tag dtc-mac-X.Y on the drivetek branch, or run it by hand with an existing
+# tag. X.Y is the Drivetek Connect version all the Drivetek apps share and
+# release together; the upstream macOS release the branch is rebased on is the
+# project's DRIVETEK_UPSTREAM_VERSION and shows beside it ("1.0 - 0.16.2"). The app is a Developer ID build with a packet
 # tunnel system extension, which macOS refuses to load unless both are signed
 # with Developer ID profiles and notarized, so the job stops at the start when
 # any signing secret is missing. DRIVETEK.md says how to export them.
 #
 # Output: a notarized DMG on the GitHub release for the tag, signed for
-# Sparkle with SPARKLE_ED_PRIVATE_KEY, and (for non-rc tags) the appcast at
+# Sparkle with SPARKLE_ED_PRIVATE_KEY, and (unless a manual run turns it off)
+# the appcast at
 # https://t1nk333r.github.io/drivetek-connect-apple/mac-client/appcast.xml on
 # the gh-pages branch.
 
@@ -20,9 +23,14 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing tag to build, e.g. dtc-mac-0.15.0"
+        description: "Existing tag to build, e.g. dtc-mac-1.0"
         required: true
         type: string
+      appcast:
+        description: "Publish to the update channel (off: a prerelease that updates no one)"
+        required: false
+        default: true
+        type: boolean
       runner:
         description: "Runner. The app is universal either way; use macos-15-intel when Apple silicon runners are short."
         required: false
@@ -66,11 +74,15 @@ jobs:
       - name: Check the tag and the signing secrets
         run: |
           set -euo pipefail
-          if [[ ! "$TAG" =~ ^dtc-mac-([0-9]+)\.([0-9]+)\.([0-9]+)(-rc\.([0-9]+))?$ ]]; then
-            echo "::error::Tag '$TAG' is not dtc-mac-X.Y.Z or dtc-mac-X.Y.Z-rc.N"
+          if [[ ! "$TAG" =~ ^dtc-mac-([0-9]+)\.([0-9]+)$ ]]; then
+            echo "::error::Tag '$TAG' is not dtc-mac-X.Y (the Drivetek version all the apps share)"
             exit 1
           fi
-          major=${BASH_REMATCH[1]} minor=${BASH_REMATCH[2]} patch=${BASH_REMATCH[3]} rc=${BASH_REMATCH[5]:-}
+          major=${BASH_REMATCH[1]} minor=${BASH_REMATCH[2]}
+          if (( minor > 99 )); then
+            echo "::error::Tag '$TAG': the minor version must be at most 99 to fit the build number"
+            exit 1
+          fi
           missing=""
           for name in MACOS_DEVELOPER_ID_P12_B64 MACOS_DEVELOPER_ID_P12_PASSWORD \
                       MACOS_PROFILE_APP_B64 MACOS_PROFILE_EXT_B64 \
@@ -82,16 +94,16 @@ jobs:
             echo "::error::Missing repository secrets:$missing. An unsigned or un-notarized build cannot load its system extension, so there is nothing useful to publish. DRIVETEK.md (macOS releases) says how to export each one."
             exit 1
           fi
-          version="$major.$minor.$patch"
+          version="$major.$minor"
           # Sparkle compares CFBundleVersion, so it has to grow with every
-          # release; an rc sorts below its final release.
-          build=$(( major * 1000000 + minor * 10000 + patch * 100 + ${rc:-99} ))
+          # release: X·1000000 + Y·10000 (1.0 is 1000000, above the old
+          # X.Y.Z scheme's builds, so 0.15.x installs update to it).
+          build=$(( major * 1000000 + minor * 10000 ))
           {
             echo "VERSION=$version"
-            echo "DISPLAY_VERSION=${version}${rc:+-rc.$rc}"
             echo "BUILD_NUMBER=$build"
-            echo "PRERELEASE=$([ -n "$rc" ] && echo true || echo false)"
-            echo "DMG_NAME=Drivetek_Connect-${version}${rc:+-rc.$rc}.dmg"
+            echo "PRERELEASE=$([ "${{ inputs.appcast }}" = false ] && echo true || echo false)"
+            echo "DMG_NAME=Drivetek_Connect-${version}.dmg"
           } >> "$GITHUB_ENV"
 
       - uses: actions/checkout@v7
@@ -222,6 +234,12 @@ jobs:
             exit 1
           fi
           echo "APP_PATH=$app" >> "$GITHUB_ENV"
+          upstream=$(/usr/libexec/PlistBuddy -c 'Print :DrivetekUpstreamVersion' "$app/Contents/Info.plist")
+          if [ -z "$upstream" ]; then
+            echo "::error::The app has no DrivetekUpstreamVersion (DRIVETEK_UPSTREAM_VERSION in the project)"
+            exit 1
+          fi
+          echo "DISPLAY_VERSION=$VERSION - $upstream" >> "$GITHUB_ENV"
 
       - name: Notarize the app
         run: |
@@ -316,7 +334,7 @@ jobs:
             --signature "$SPARKLE_SIGNATURE" \
             --url "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$DMG_NAME" \
             --version "$BUILD_NUMBER" \
-            --short-version "$VERSION" \
+            --short-version "$DISPLAY_VERSION" \
             --minimum-system-version "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$APP_PATH/Contents/Info.plist")" \
             --release-notes "https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" \
             --link "$PAGES_URL/mac-client/appcast.xml"

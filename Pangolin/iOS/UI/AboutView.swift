@@ -5,8 +5,11 @@ struct AboutView: View {
     /// Pushed inside another navigation stack (Settings) rather than shown as a tab.
     var isEmbedded: Bool = false
 
+    /// The Drivetek version, then the upstream release it's built on: "1.0 - 0.15.1".
     private var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown"
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown"
+        guard let upstream = (Bundle.main.infoDictionary?["DrivetekUpstreamVersion"] as? String).flatMap({ $0.isEmpty ? nil : $0 }) else { return version }
+        return "\(version) - \(upstream)"
     }
     
     private var buildNumber: String {

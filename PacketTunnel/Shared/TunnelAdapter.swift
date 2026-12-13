@@ -98,8 +98,9 @@ public class TunnelAdapter {
         PangolinGo.setLogLevel(Int32(LogLevel.debug.rawValue))
 
         // Get app version from bundle (semver)
-        let appVersion =
-            Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
+        // olm reports the upstream version to the server, as from the stock client.
+        let appVersion = (Bundle.main.infoDictionary?["DrivetekUpstreamVersion"] as? String).flatMap({ $0.isEmpty ? nil : $0 })
+            ?? Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
         #if os(iOS)
             let agent: String
             if UIDevice.current.userInterfaceIdiom == .pad {

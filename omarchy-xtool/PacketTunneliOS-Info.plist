@@ -2,6 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- Keep in step with the Xcode project: Drivetek version 1.0, built on upstream iOS 0.15.1. -->
+	<key>DrivetekUpstreamVersion</key>
+	<string>0.15.1</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
@@ -13,9 +16,9 @@
 	<key>CFBundlePackageType</key>
 	<string>XPC!</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.14.0</string>
+	<string>1.0</string>
 	<key>CFBundleVersion</key>
-	<string>30</string>
+	<string>1000000</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSExtension</key>

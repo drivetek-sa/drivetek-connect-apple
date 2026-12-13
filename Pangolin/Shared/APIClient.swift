@@ -73,7 +73,9 @@ class APIClient: ObservableObject {
         #else
         let platform = "Unknown"
         #endif
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown"
+        // The server sees the upstream version, as from the stock client.
+        let version = (Bundle.main.infoDictionary?["DrivetekUpstreamVersion"] as? String).flatMap({ $0.isEmpty ? nil : $0 })
+            ?? Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown"
         return "pangolin-\(platform)-\(version)"
     }
     

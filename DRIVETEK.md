@@ -189,20 +189,34 @@ signed with the Drivetek EdDSA key, never Pangolin's:
 `gh-pages` holds an empty feed until the first release, so "Check for
 Updates" reports up to date rather than an error.
 
+### Versions (macOS and iOS)
+
+`MARKETING_VERSION` is the Drivetek Connect version all the Drivetek apps
+share and release together (`1.0`, `1.1`…). `DRIVETEK_UPSTREAM_VERSION` is the
+upstream release each platform is rebased on (macOS `0.16.2`, iOS `0.15.1`;
+upstream tags `mac-X.Y.Z`, `ios-X.Y.Z`); Info.plist carries it as
+`DrivetekUpstreamVersion`, the About screens show "1.0 - 0.16.2", and the
+server (user agent, olm) sees only it, as from the stock client. Build number
+`X·1000000 + Y·10000` (`1000000` for 1.0); an extra iOS test build of the same
+version adds 1, 2… Set both upstream versions when taking an upstream release,
+and in `omarchy-xtool/*.plist`, which have no build settings. Until 13 Dec
+2026 the Mac was released as `dtc-mac-X.Y.Z` (last `0.15.1`, build 150199)
+and iOS builds were numbered 30–33.
+
 ### Releases
 
-`.github/workflows/drivetek-macos-release.yml` runs on a `dtc-mac-X.Y.Z` or
-`dtc-mac-X.Y.Z-rc.N` tag (or by hand with an existing tag) on `macos-latest`:
-`make build`, archive of the `Pangolin` scheme with `MARKETING_VERSION=X.Y.Z`
-and build number `X·1000000 + Y·10000 + Z·100 + (N, or 99 for a final)`,
-Developer ID export, notarization of the app and of the DMG, Sparkle
-signature, a GitHub release with `Drivetek_Connect-X.Y.Z.dmg` (prerelease
-for `-rc.`), and for final tags the new item in `mac-client/appcast.xml`
-on `gh-pages` (`scripts/drivetek-appcast.py`). It stops at the first step
+`.github/workflows/drivetek-macos-release.yml` runs on a `dtc-mac-X.Y` tag
+(or by hand with an existing tag) on `macos-latest`: `make build`, archive of
+the `Pangolin` scheme with `MARKETING_VERSION=X.Y` and build number
+`X·1000000 + Y·10000`, Developer ID export, notarization of the app and of the
+DMG, Sparkle signature, a GitHub release "Drivetek Connect X.Y - <upstream>"
+with `Drivetek_Connect-X.Y.dmg`, and the new item in `mac-client/appcast.xml`
+on `gh-pages` (`scripts/drivetek-appcast.py`). A manual run with "publish to
+the update channel" off makes a prerelease and leaves the appcast alone. It stops at the first step
 if a secret is missing, since an unsigned system-extension app cannot run.
 
 ```sh
-git tag dtc-mac-0.15.0 && git push origin dtc-mac-0.15.0
+git tag dtc-mac-1.0 && git push origin dtc-mac-1.0
 ```
 
 When GitHub has no Apple silicon runner free (a run fails with "The job was not
@@ -211,7 +225,7 @@ Go library and the app are universal (arm64 and x86_64) on either:
 
 ```sh
 gh workflow run drivetek-macos-release.yml -R t1nk333r/drivetek-connect-apple \
-  --ref drivetek -f tag=dtc-mac-0.15.0 -f runner=macos-15-intel
+  --ref drivetek -f tag=dtc-mac-1.0 -f runner=macos-15-intel
 ```
 
 Secrets it needs besides `SPARKLE_ED_PRIVATE_KEY` (set):

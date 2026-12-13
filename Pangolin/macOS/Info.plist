@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- The upstream Pangolin release this build is rebased on; the server sees it, and the
+	     About screen shows it beside the Drivetek version (CFBundleShortVersionString). -->
+	<key>DrivetekUpstreamVersion</key>
+	<string>$(DRIVETEK_UPSTREAM_VERSION)</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleExecutable</key>
