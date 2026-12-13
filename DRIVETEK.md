@@ -92,6 +92,42 @@ export an ad-hoc IPA and serve that from the Feather store as a direct
 install. Don't re-sign it on the phone: a single re-signing profile can't
 carry the tunnel extension's Network Extension entitlement.
 
+## Build on GitHub (ad-hoc IPA)
+
+`.github/workflows/drivetek-ios-release.yml` runs on a `dtc-ios-X.Y` tag (or by
+hand with an existing tag) on `macos-latest`: `make build-ios`, an archive of
+`PangoliniOS` with `MARKETING_VERSION=X.Y` and build number
+`X·1000000 + Y·10000` (plus the manual run's "extra build"), and an ad-hoc
+export, `Drivetek_Connect-X.Y.ipa` on the GitHub release for the tag. A manual
+dry run builds the branch it runs from (the tag only sets the version and
+needn't exist), keeps the IPA as an artifact of the run and publishes nothing. There is
+no App Store Connect app and no TestFlight.
+
+```sh
+git tag dtc-ios-1.0 && git push origin dtc-ios-1.0
+gh workflow run drivetek-ios-release.yml -R t1nk333r/drivetek-connect-apple \
+  --ref drivetek -f tag=dtc-ios-1.0 -f dry_run=true
+```
+
+An ad-hoc IPA installs only on the iPhones registered on the team when it was
+built, as a direct install (Feather's, or anything serving an
+`itms-services` manifest); a phone registered later needs a new build. The run
+checks that the app and both extensions carry the App Group and the tunnel its
+Network Extension entitlement, and reports how many devices the profile lists.
+
+It signs with Xcode's automatic signing and the App Store Connect API key in
+`APPSTORE_API_KEY_P8_B64` (the macOS release's), so nothing else is stored. On
+a fresh runner Xcode creates a development certificate and the profiles through
+the API and signs the IPA with the team's cloud-managed distribution
+certificate, which needs a key with the **Admin** role;
+`scripts/drivetek-asc.py check-key` stops the run first, saying so, when the key
+lacks it. At the end the run revokes the development certificate it created
+(`revoke-new-dev-certs`: only development certificates named "Created via API"
+that appeared during the run).
+
+The hosted runners' Xcode may lack iOS 27.1's SDK; the run then defines
+`NO_ARRANGEMENT_VIEW`, as test.yml and the xtool build do, and warns.
+
 ## Build on Linux (luna)
 
 `omarchy-xtool/` is an [xtool](https://github.com/xtool-org/xtool) package
@@ -236,7 +272,7 @@ Secrets it needs besides `SPARKLE_ED_PRIVATE_KEY` (set):
 | `MACOS_DEVELOPER_ID_P12_PASSWORD` | The password chosen for that export |
 | `MACOS_PROFILE_APP_B64` | Developer ID provisioning profile for `sa.drivetek.connect` with the Network Extension (packet tunnel), System Extension and App Groups (`group.sa.drivetek.connect`) capabilities. developer.apple.com → Profiles → + → Developer ID; download and `base64 -i file.provisionprofile` |
 | `MACOS_PROFILE_EXT_B64` | The same for `sa.drivetek.connect.PacketTunnel` (Network Extension, App Groups) |
-| `APPSTORE_API_KEY_P8_B64` | App Store Connect → Users and Access → Integrations → Team Keys → + (role Developer is enough for notarization); `base64 -i AuthKey_XXXX.p8`. The key downloads once only |
+| `APPSTORE_API_KEY_P8_B64` | App Store Connect → Users and Access → Integrations → Team Keys → + (role Developer is enough for notarization; the iOS build workflow needs Admin); `base64 -i AuthKey_XXXX.p8`. The key downloads once only |
 | `APPSTORE_API_KEY_ID` | That key's ID |
 | `APPSTORE_API_ISSUER_ID` | The Issuer ID shown above the keys |
 

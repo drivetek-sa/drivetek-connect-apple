@@ -1,0 +1,264 @@
+# Builds the Drivetek Connect iOS app as an ad-hoc signed IPA.
+#
+# Tag dtc-ios-X.Y on the drivetek branch, or run it by hand with an existing
+# tag (a dry run builds the branch it runs from). X.Y is the Drivetek Connect version all the Drivetek apps share and
+# release together; the upstream iOS release the branch is rebased on is the
+# project's DRIVETEK_UPSTREAM_VERSION and shows beside it ("1.0 - 0.15.1").
+#
+# Ad-hoc signing: the IPA installs only on the iPhones registered on team
+# 8747CCQ38T when the build ran (Venus), as a direct install such as Feather's.
+# There is no App Store Connect app or TestFlight. A phone registered later
+# needs a new build.
+#
+# Signing is Xcode's automatic signing with the App Store Connect API key in
+# APPSTORE_API_KEY_P8_B64 (the one the macOS release notarizes with), so no
+# certificate or profile is stored here. On a fresh runner that needs a key
+# with the Admin role: Xcode makes the profiles, signs the archive with a
+# development certificate it creates through the API (this job revokes it
+# again at the end) and the IPA with the team's cloud-managed distribution
+# certificate. scripts/drivetek-asc.py checks the key before anything is built.
+#
+# Output: Drivetek_Connect-X.Y.ipa on the GitHub release for the tag. A manual
+# dry run keeps it as an artifact of the run instead and publishes nothing.
+#
+# The hosted runners' Xcode may lack the newest iOS SDK. ArrangementView (the
+# foldable iPhone's split layout) needs iOS 27.1's; with an older SDK the app
+# builds its fallback layout, as test.yml and the xtool build do.
+
+name: Drivetek iOS release
+
+on:
+  push:
+    tags:
+      - "dtc-ios-[0-9]+.[0-9]+"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to build, e.g. dtc-ios-1.0 (a dry run builds the branch it runs from; the tag only sets the version and needn't exist)"
+        required: true
+        type: string
+      extra_build:
+        description: "Extra test build of the same version: 1, 2… is added to the build number"
+        required: false
+        default: "0"
+        type: string
+      dry_run:
+        description: "Dry run: keep the IPA as an artifact of the run; no GitHub release"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: drivetek-ios-release
+  cancel-in-progress: false
+
+env:
+  APP_NAME: "Drivetek Connect"
+  TEAM_ID: "8747CCQ38T"
+
+jobs:
+  release:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      EXTRA_BUILD: ${{ inputs.extra_build || '0' }}
+      DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
+      APPSTORE_API_KEY_P8_B64: ${{ secrets.APPSTORE_API_KEY_P8_B64 }}
+      ASC_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+    steps:
+      - name: Check the tag and the secrets
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^dtc-ios-([0-9]+)\.([0-9]+)$ ]]; then
+            echo "::error::Tag '$TAG' is not dtc-ios-X.Y (the Drivetek version all the apps share)"
+            exit 1
+          fi
+          major=${BASH_REMATCH[1]} minor=${BASH_REMATCH[2]}
+          if (( minor > 99 )); then
+            echo "::error::Tag '$TAG': the minor version must be at most 99 to fit the build number"
+            exit 1
+          fi
+          if [[ ! "$EXTRA_BUILD" =~ ^[0-9]+$ ]] || (( 10#$EXTRA_BUILD > 9999 )); then
+            echo "::error::extra_build must be a number from 0 to 9999"
+            exit 1
+          fi
+          for name in APPSTORE_API_KEY_P8_B64 ASC_KEY_ID ASC_ISSUER_ID; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing the App Store Connect API key secrets (APPSTORE_API_KEY_P8_B64, APPSTORE_API_KEY_ID, APPSTORE_API_ISSUER_ID)"
+              exit 1
+            fi
+          done
+          # The build number every Drivetek Apple build uses: X·1000000 +
+          # Y·10000, plus 1, 2… for extra test builds of one version.
+          version="$major.$minor"
+          {
+            echo "VERSION=$version"
+            echo "BUILD_NUMBER=$(( major * 1000000 + minor * 10000 + 10#$EXTRA_BUILD ))"
+            echo "IPA_NAME=Drivetek_Connect-$version.ipa"
+          } >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.dry_run && github.sha || env.TAG }}
+
+      - name: Write the App Store Connect API key
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          echo "$APPSTORE_API_KEY_P8_B64" | base64 --decode > "$key"
+          echo "ASC_KEY_PATH=$key" >> "$GITHUB_ENV"
+
+      - name: Check the key
+        run: |
+          set -euo pipefail
+          python3 scripts/drivetek-asc.py check-key
+          python3 scripts/drivetek-asc.py dev-certs > "$RUNNER_TEMP/dev-certs-before.txt"
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: PangolinGo/go.mod
+          cache-dependency-path: PangolinGo/go.sum
+
+      - name: Select the newest stable Xcode
+        run: |
+          set -euo pipefail
+          xcode=$(printf '%s\n' /Applications/Xcode_*.app | grep -v -i -E 'beta|_rc' | sort -V | tail -1)
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iOS SDK $sdk"
+          if [ "$(printf '%s\n27.1\n' "$sdk" | sort -V | head -1)" != 27.1 ]; then
+            echo "::warning::iOS SDK $sdk predates 27.1: building without ArrangementView (the foldable iPhone's split layout)"
+            echo "EXTRA_CONDITIONS=NO_ARRANGEMENT_VIEW" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build the Go tunnel library
+        run: make build-ios
+
+      - name: Archive
+        run: |
+          set -euo pipefail
+          xcodebuild archive \
+            -project Pangolin.xcodeproj \
+            -scheme PangoliniOS \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/PangoliniOS.xcarchive" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -disableAutomaticPackageResolution \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            -quiet \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS=\$(inherited) ${EXTRA_CONDITIONS:-}"
+          apps=("$RUNNER_TEMP"/PangoliniOS.xcarchive/Products/Applications/*.app)
+          plist="${apps[0]}/Info.plist"
+          upstream=$(/usr/libexec/PlistBuddy -c 'Print :DrivetekUpstreamVersion' "$plist")
+          if [ -z "$upstream" ]; then
+            echo "::error::The app has no DrivetekUpstreamVersion (DRIVETEK_UPSTREAM_VERSION in the project)"
+            exit 1
+          fi
+          echo "Archived $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")" \
+            "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist") - $upstream" \
+            "($(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist"))"
+          echo "DISPLAY_VERSION=$VERSION - $upstream" >> "$GITHUB_ENV"
+
+      - name: Export the ad-hoc IPA
+        run: |
+          set -euo pipefail
+          plist="$RUNNER_TEMP/ExportOptions.plist"
+          /usr/libexec/PlistBuddy -c "Add :method string release-testing" \
+            -c "Add :teamID string $TEAM_ID" \
+            -c "Add :signingStyle string automatic" \
+            -c "Add :thinning string <none>" \
+            "$plist"
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/PangoliniOS.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          ipas=("$RUNNER_TEMP"/export/*.ipa)
+          mkdir -p dist
+          mv "${ipas[0]}" "dist/$IPA_NAME"
+
+          # Check what was signed: the app and both extensions carry the App
+          # Group, the tunnel its Network Extension entitlement, and the
+          # profile lists the devices it installs on.
+          check="$RUNNER_TEMP/check"
+          rm -rf "$check" && mkdir -p "$check"
+          unzip -q "dist/$IPA_NAME" -d "$check"
+          found=("$check"/Payload/*.app)
+          app=${found[0]}
+          for bundle in "$app" "$app"/PlugIns/*.appex; do
+            ents=$(codesign -d --entitlements - --xml "$bundle" 2>/dev/null)
+            info=$(codesign -dv "$bundle" 2>&1)
+            echo "$(basename "$bundle"): $(grep -m1 '^Authority=' <<< "$info")"
+            if ! grep -q group.sa.drivetek.connect <<< "$ents"; then
+              echo "::error::$(basename "$bundle") lacks the App Group group.sa.drivetek.connect"
+              exit 1
+            fi
+            if [[ "$bundle" == *PacketTunnel*.appex ]] && ! grep -q packet-tunnel-provider <<< "$ents"; then
+              echo "::error::The tunnel extension lacks the packet-tunnel-provider entitlement"
+              exit 1
+            fi
+          done
+          tunnels=("$app"/PlugIns/*PacketTunnel*.appex)
+          if [ ! -d "${tunnels[0]}" ]; then
+            echo "::error::The IPA has no packet tunnel extension"
+            exit 1
+          fi
+          security cms -D -i "$app/embedded.mobileprovision" > "$check/profile.plist"
+          devices=$(/usr/libexec/PlistBuddy -c 'Print :ProvisionedDevices' "$check/profile.plist" | grep -c -E '^\s+[0-9A-Fa-f-]{20,}$' || true)
+          echo "Profile: $(/usr/libexec/PlistBuddy -c 'Print :Name' "$check/profile.plist"), $devices device(s)"
+          {
+            echo "### Drivetek Connect $DISPLAY_VERSION ($BUILD_NUMBER), ad-hoc"
+            echo "Installs on the $devices iPhone(s) registered on team $TEAM_ID."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "DEVICES=$devices" >> "$GITHUB_ENV"
+
+      - name: Keep the IPA (dry run)
+        if: env.DRY_RUN == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: drivetek-connect-ios-dry-run
+          path: dist/*.ipa
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Publish the GitHub release
+        if: env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "dist/$IPA_NAME" --clobber
+          else
+            gh release create "$TAG" "dist/$IPA_NAME" --verify-tag \
+              --title "$APP_NAME $DISPLAY_VERSION for iOS" \
+              --notes "Drivetek Connect $DISPLAY_VERSION for iOS (build $BUILD_NUMBER), ad-hoc signed for team $TEAM_ID: it installs only on the $DEVICES iPhone(s) registered when it was built, as a direct install. Source (AGPL-3.0): https://github.com/$GITHUB_REPOSITORY, a rebrand of the Pangolin client."
+          fi
+
+      - name: Revoke the development certificate this run created
+        if: always() && env.ASC_KEY_PATH != ''
+        run: |
+          if [ -f "$RUNNER_TEMP/dev-certs-before.txt" ]; then
+            python3 scripts/drivetek-asc.py revoke-new-dev-certs "$RUNNER_TEMP/dev-certs-before.txt" || true
+          fi
+
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP/export" "$RUNNER_TEMP/check" "$RUNNER_TEMP/PangoliniOS.xcarchive"
