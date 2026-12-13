@@ -71,5 +71,5 @@ xcrun devicectl list devices 2>/dev/null | grep -q "$VENUS.*available" ||
 xcrun devicectl device install app --device "$VENUS" "$app" >/tmp/dtc-install.log 2>&1 ||
   { tail -5 /tmp/dtc-install.log; result install-failed "build=$build" 6; }
 installed=$(xcrun devicectl device info apps --device "$VENUS" \
-  --bundle-id sa.drivetek.connect.PangoliniOS 2>/dev/null | awk 'END{print $(NF-1)" ("$NF")"}')
+  --bundle-id sa.drivetek.connect.ios 2>/dev/null | awk 'END{print $(NF-1)" ("$NF")"}')
 result installed "build=$build venus=\"$installed\""

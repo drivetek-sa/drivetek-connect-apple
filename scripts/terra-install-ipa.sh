@@ -15,7 +15,7 @@ set -uo pipefail
 export PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin
 
 REPO=t1nk333r/drivetek-connect-apple
-BUNDLE_ID=sa.drivetek.connect.PangoliniOS
+BUNDLE_ID=sa.drivetek.connect.ios
 VENUS=${DTC_DEVICE:-00008140-001A50162E52801C}
 LOCK=/tmp/rae-ios-lane.lock
 

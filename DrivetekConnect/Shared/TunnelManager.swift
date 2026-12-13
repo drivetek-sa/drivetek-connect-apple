@@ -48,7 +48,7 @@ class TunnelManager: NSObject, ObservableObject {
 
     private var tunnelManager: NETunnelProviderManager?
     #if os(iOS)
-        private let bundleIdentifier = "sa.drivetek.connect.PangoliniOS.PacketTunneliOS"
+        private let bundleIdentifier = "sa.drivetek.connect.ios.PacketTunnel"
     #else
         private let bundleIdentifier = "sa.drivetek.connect.PacketTunnel"
     #endif

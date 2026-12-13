@@ -1,14 +1,14 @@
 version: 1
-bundleID: sa.drivetek.connect.PangoliniOS
+bundleID: sa.drivetek.connect.ios
 product: DrivetekConnectiOS
 infoPath: Info.plist
 entitlementsPath: ../DrivetekConnect/iOS/DrivetekConnect.entitlements
 extensions:
   - product: PacketTunneliOS
-    bundleID: sa.drivetek.connect.PangoliniOS.PacketTunneliOS
+    bundleID: sa.drivetek.connect.ios.PacketTunnel
     infoPath: PacketTunneliOS-Info.plist
     entitlementsPath: ../PacketTunnel/iOS/PacketTunnel.entitlements
   - product: DrivetekConnectLiveActivity
-    bundleID: sa.drivetek.connect.PangoliniOS.PangolinLiveActivity
+    bundleID: sa.drivetek.connect.ios.LiveActivity
     infoPath: DrivetekConnectLiveActivity-Info.plist
     entitlementsPath: ../DrivetekConnectLiveActivity/DrivetekConnectLiveActivity.entitlements

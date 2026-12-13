@@ -773,7 +773,7 @@
 				OTHER_LDFLAGS = "$(SRCROOT)/DrivetekConnectGo/libdrivetekconnect_ios_arm64.a";
 				"OTHER_LDFLAGS[sdk=iphonesimulator*][arch=arm64]" = "$(SRCROOT)/DrivetekConnectGo/libdrivetekconnect_ios_sim_arm64.a";
 				"OTHER_LDFLAGS[sdk=iphonesimulator*][arch=x86_64]" = "$(SRCROOT)/DrivetekConnectGo/libdrivetekconnect_ios_sim_x86_64.a";
-				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.PangoliniOS;
+				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -820,7 +820,7 @@
 				OTHER_LDFLAGS = "$(SRCROOT)/DrivetekConnectGo/libdrivetekconnect_ios_arm64.a";
 				"OTHER_LDFLAGS[sdk=iphonesimulator*][arch=arm64]" = "$(SRCROOT)/DrivetekConnectGo/libdrivetekconnect_ios_sim_arm64.a";
 				"OTHER_LDFLAGS[sdk=iphonesimulator*][arch=x86_64]" = "$(SRCROOT)/DrivetekConnectGo/libdrivetekconnect_ios_sim_x86_64.a";
-				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.PangoliniOS;
+				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -864,7 +864,7 @@
 				OTHER_LDFLAGS = "$(SRCROOT)/DrivetekConnectGo/libdrivetekconnect_ios_arm64.a";
 				"OTHER_LDFLAGS[sdk=iphonesimulator*][arch=arm64]" = "$(SRCROOT)/DrivetekConnectGo/libdrivetekconnect_ios_sim_arm64.a";
 				"OTHER_LDFLAGS[sdk=iphonesimulator*][arch=x86_64]" = "$(SRCROOT)/DrivetekConnectGo/libdrivetekconnect_ios_sim_x86_64.a";
-				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.PangoliniOS.PacketTunneliOS;
+				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.ios.PacketTunnel;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -908,7 +908,7 @@
 				OTHER_LDFLAGS = "$(SRCROOT)/DrivetekConnectGo/libdrivetekconnect_ios_arm64.a";
 				"OTHER_LDFLAGS[sdk=iphonesimulator*][arch=arm64]" = "$(SRCROOT)/DrivetekConnectGo/libdrivetekconnect_ios_sim_arm64.a";
 				"OTHER_LDFLAGS[sdk=iphonesimulator*][arch=x86_64]" = "$(SRCROOT)/DrivetekConnectGo/libdrivetekconnect_ios_sim_x86_64.a";
-				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.PangoliniOS.PacketTunneliOS;
+				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.ios.PacketTunnel;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -1327,7 +1327,7 @@
 				);
 				DRIVETEK_UPSTREAM_VERSION = 0.15.1;
 				MARKETING_VERSION = 1.4;
-				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.PangoliniOS.PangolinLiveActivity;
+				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.ios.LiveActivity;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -1365,7 +1365,7 @@
 				);
 				DRIVETEK_UPSTREAM_VERSION = 0.15.1;
 				MARKETING_VERSION = 1.4;
-				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.PangoliniOS.PangolinLiveActivity;
+				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.ios.LiveActivity;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -1403,7 +1403,7 @@
 				);
 				DRIVETEK_UPSTREAM_VERSION = 0.15.1;
 				MARKETING_VERSION = 1.4;
-				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.PangoliniOS.Share;
+				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.ios.Share;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -1440,7 +1440,7 @@
 				);
 				DRIVETEK_UPSTREAM_VERSION = 0.15.1;
 				MARKETING_VERSION = 1.4;
-				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.PangoliniOS.Share;
+				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.ios.Share;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
