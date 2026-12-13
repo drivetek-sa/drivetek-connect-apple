@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build Drivetek Connect for an iPhone on Linux (omarchy-apple-dev + xtool).
-# Leaves xtool/PangoliniOS.app ready for `xtool install`, which signs it with
+# Leaves xtool/DrivetekConnectiOS.app ready for `xtool install`, which signs it with
 # team 8747CCQ38T and installs it over USB. See ../DRIVETEK.md.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -35,13 +35,13 @@ ulimit -n 65536
 bash "$oad/ship.sh" --device 8747CCQ38T
 
 # 3. ship.sh compiles only icon-bearing catalogs into the app's root Assets.car;
-# Xcode compiles all of the target's, so Image("PangolinLogo") and AccentColor
+# Xcode compiles all of the target's, so Image("DrivetekConnectLogo") and AccentColor
 # resolve from Bundle.main. Recompile the root catalog from both.
-app=xtool/PangoliniOS.app
+app=xtool/DrivetekConnectiOS.app
 min=$(python3 -I -c 'import plistlib,sys; print(plistlib.load(open(sys.argv[1],"rb"))["MinimumOSVersion"])' "$app/Info.plist")
-"${ACTOOL:-$sdk_bin/actool}" "$(readlink -f Sources/PangoliniOS/Pangolin/Assets.xcassets)" \
-  "$(readlink -f Sources/PangoliniOS/Pangolin/pangolin-app-icon.icon)" \
-  --compile "$app" --platform iphoneos --app-icon pangolin-app-icon \
+"${ACTOOL:-$sdk_bin/actool}" "$(readlink -f Sources/DrivetekConnectiOS/DrivetekConnect/Assets.xcassets)" \
+  "$(readlink -f Sources/DrivetekConnectiOS/DrivetekConnect/drivetek-connect-app-icon.icon)" \
+  --compile "$app" --platform iphoneos --app-icon drivetek-connect-app-icon \
   --minimum-deployment-target "$min" --output-partial-info-plist "$shim/icon.plist" \
   --output-format human-readable-text >/dev/null
 echo "ready: $app (install with: xtool install $PWD/$app)"

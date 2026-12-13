@@ -155,7 +155,7 @@ the one releases should use; the workflows select it with `DEVELOPER_DIR`,
 without `sudo`.
 
 Go needs no install: the workflows install the version in
-`PangolinGo/go.mod` with `actions/setup-go`.
+`DrivetekConnectGo/go.mod` with `actions/setup-go`.
 
 ### 2.3 The DMG: nothing to install
 
@@ -330,7 +330,7 @@ self-hosted runner. To stop that:
 
 The builds use `-disableAutomaticPackageResolution`, so the Sparkle version
 comes from the committed
-`Pangolin.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`
+`DrivetekConnect.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`
 (`.gitignore` now allows it). Commit it with `contents.xcworkspacedata`, and
 commit it again whenever you update packages in Xcode, or the builds fail with
 an out-of-date `Package.resolved` error.
@@ -373,7 +373,7 @@ After that, an `ios-X.Y.Z-rc.N` tag uploads a build to TestFlight (as version
    git tag mac-0.17.0 && git push origin mac-0.17.0
    ```
 2. **macOS release** builds, notarizes and attaches
-   `Pangolin_Installer_0.17.0.dmg`, its `.sha256`, `appcast.xml` and
+   `DrivetekConnect_Installer_0.17.0.dmg`, its `.sha256`, `appcast.xml` and
    `0.17.0.xml` (the same appcast under the version's name) to a
    **draft** release for the tag.
 3. Write the release notes and **publish** the release.

@@ -1,7 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: "gomod"
-    directory: "/PangolinGo"
+    directory: "/DrivetekConnectGo"
     schedule:
       interval: "daily"
     groups:

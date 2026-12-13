@@ -1,12 +1,12 @@
 import NetworkExtension
 import os.log
-import PangolinGo
+import DrivetekConnectGo
 
 class PacketTunnelProvider: NEPacketTunnelProvider {
     private var tunnelAdapter: TunnelAdapter?
-    private let logger: PangolinLog = {
+    private let logger: DrivetekConnectLog = {
         let subsystem = Bundle.main.bundleIdentifier ?? "sa.drivetek.connect.PacketTunnel"
-        let log = PangolinLog(subsystem: subsystem, category: "PacketTunnelProvider")
+        let log = DrivetekConnectLog(subsystem: subsystem, category: "PacketTunnelProvider")
         // Log the subsystem being used for debugging
         os_log("PacketTunnelProvider initialized with subsystem: %{public}@", log: log, type: .debug, subsystem)
         return log
@@ -225,7 +225,7 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
     }
 
     private func pokeConnection() {
-        if let result = PangolinGo.pokeConnection() {
+        if let result = DrivetekConnectGo.pokeConnection() {
             let message = String(cString: result)
             result.deallocate()
             os_log("pokeConnection returned: %{public}@", log: logger, type: .debug, message)
@@ -238,7 +238,7 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
     // unclean shutdown (e.g. a crashed/killed extension process). wake() is a
     // reliable place to run this: it's invoked by the OS after every sleep.
     private func sweepStaleDNS() {
-        if let result = PangolinGo.sweepStaleDNS() {
+        if let result = DrivetekConnectGo.sweepStaleDNS() {
             let message = String(cString: result)
             result.deallocate()
             os_log("sweepStaleDNS returned: %{public}@", log: logger, type: .debug, message)
@@ -257,7 +257,7 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
             modePtr.deallocate()
         }
         
-        if let result = PangolinGo.setPowerMode(modePtr) {
+        if let result = DrivetekConnectGo.setPowerMode(modePtr) {
             let message = String(cString: result)
             result.deallocate()
             os_log("setPowerMode returned: %{public}@", log: logger, type: .debug, message)

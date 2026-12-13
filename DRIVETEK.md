@@ -21,7 +21,7 @@ been built or run (see [macOS](#macos)).
   cut short; the Mac app keeps "Drivetek Connect"), and "Drivetek Connect" in
   the VPN settings, Shortcuts,
   widgets and Live Activity. The Drivetek "D" is the app icon (Icon Composer
-  `pangolin-app-icon.icon`), the Live Activity mark and the control symbol. The
+  `drivetek-connect-app-icon.icon`), the Live Activity mark and the control symbol. The
   "DRIVETEK." wordmark replaces the logo, and teal `#00B8A9` is the accent
   colour.
 - The built-in server is Drivetek's, `https://p.aloqaili.xyz`
@@ -44,7 +44,7 @@ with one folder per device, published as an org's **private resource named
 `drop`**. Nothing is hard-coded: the app looks for that resource in the
 current org (the launcher API the Resources list uses) and uses its address;
 orgs without one have no Drop. The protocol is pgdrop's (homelab repo,
-`pangolin/drop/`), in `Pangolin/Shared/Drop/`, so this app, the desktop app,
+`pangolin/drop/`), in `DrivetekConnect/Shared/Drop/`, so this app, the desktop app,
 the `pgdrop` command and the phone shortcuts interoperate.
 
 - **Send:** a send never overwrites (a clash becomes `name (2).ext`), and the
@@ -67,7 +67,7 @@ the `pgdrop` command and the phone shortcuts interoperate.
   the tab previews them. The app collects only while it is open.
 - **iOS share sheet:** "Drivetek Connect" in any app's share sheet sends
   files, photos and videos (up to 50) to a device's inbox
-  (`PangolinShareiOS/`). The extension can't sign in or look up resources,
+  (`DrivetekConnectShareiOS/`). The extension can't sign in or look up resources,
   so the app keeps what it needs in the App Group (`DropShareStore`: the
   org's server, this device's inbox, the other inboxes) whenever it learns
   them, and the extension uploads with the same `DropClient`. The tunnel
@@ -92,8 +92,8 @@ IDs, the App Group and their development profiles; the iPhone must be
 registered on the team.
 
 ```sh
-make build              # Go tunnel library: iOS arm64 archive, and the macOS one that writes libpangolin.h
-xcodebuild -project Pangolin.xcodeproj -scheme PangoliniOS \
+make build              # Go tunnel library: iOS arm64 archive, and the macOS one that writes libdrivetekconnect.h
+xcodebuild -project DrivetekConnect.xcodeproj -scheme DrivetekConnectiOS \
   -destination 'generic/platform=iOS' -allowProvisioningUpdates build
 ```
 
@@ -113,7 +113,7 @@ carry the tunnel extension's Network Extension entitlement.
 
 `.github/workflows/drivetek-ios-release.yml` runs on a `dtc-ios-X.Y` tag (or by
 hand with an existing tag) on `macos-latest`: `make build-ios`, an archive of
-`PangoliniOS` with `MARKETING_VERSION=X.Y` and build number
+`DrivetekConnectiOS` with `MARKETING_VERSION=X.Y` and build number
 `X·1000000 + Y·10000` (plus the manual run's "extra build"), and a
 development-signed `Drivetek_Connect-X.Y.ipa` on the GitHub release for the tag.
 A manual dry run builds the branch it runs from (the tag only sets the version
@@ -164,7 +164,7 @@ for the app, the tunnel and the Live Activity, made with omarchy-apple-dev's
 `tools/xcodeproj2xtool.py` and then edited by hand. It has no share
 extension, so an xtool build has no Drop in the share sheet:
 
-- a `PangolinGo` C target links `PangolinGo/libpangolin_ios_arm64.a` and
+- a `DrivetekConnectGo` C target links `DrivetekConnectGo/libdrivetekconnect_ios_arm64.a` and
   stands in for `module.modulemap` and the tunnel's bridging header
   (`GoLoggerBridge.m` is compiled as C);
 - `xtool.yml` names each target's entitlements;
@@ -182,7 +182,7 @@ toolchain (on luna, `mise install swift@6.4.0` with the curses aliases from
 
 ```sh
 omarchy-xtool/build-device.sh     # Go library, app, device layout
-xtool install omarchy-xtool/xtool/PangoliniOS.app
+xtool install omarchy-xtool/xtool/DrivetekConnectiOS.app
 ```
 
 `build-device.sh` answers the Makefile's `xcrun` from the Darwin SDK, runs
@@ -223,10 +223,10 @@ What changed for macOS:
   show Drivetek Connect, its icon and `sa.drivetek.connect.PacketTunnel`.
 - About (Settings) and the menu's More section link the source:
   "Source (AGPL-3.0)" → this fork.
-- `Pangolin_Installer.dmgcanvas` (DMG Canvas, not used by CI) has the D
+- `DrivetekConnect_Installer.dmgcanvas` (DMG Canvas, not used by CI) has the D
   volume icon, volume name "Drivetek Connect", team `8747CCQ38T`, and no
   longer carries Fossorial's Apple ID or signing identity.
-- Xcode still names the product `Pangolin.app` (the target keeps its upstream
+- Xcode still names the product `DrivetekConnect.app` (the target keeps its upstream
   name); the release workflow renames the exported bundle to
   `Drivetek Connect.app`, which leaves its signature intact.
 

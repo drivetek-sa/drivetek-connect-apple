@@ -113,8 +113,8 @@ jobs:
 
       - uses: actions/setup-go@v7
         with:
-          go-version-file: PangolinGo/go.mod
-          cache-dependency-path: PangolinGo/go.sum
+          go-version-file: DrivetekConnectGo/go.mod
+          cache-dependency-path: DrivetekConnectGo/go.sum
 
       - name: Select the newest stable Xcode
         run: |
@@ -181,7 +181,7 @@ jobs:
         run: |
           python3 - <<'EOF'
           import os, pathlib
-          p = pathlib.Path("Pangolin.xcodeproj/project.pbxproj")
+          p = pathlib.Path("DrivetekConnect.xcodeproj/project.pbxproj")
           s = p.read_text()
           for old, env in (("Drivetek Connect Developer ID", "APP_PROFILE_NAME"),
                            ("Drivetek Connect Tunnel Developer ID", "EXT_PROFILE_NAME")):
@@ -196,11 +196,11 @@ jobs:
         run: |
           set -euo pipefail
           xcodebuild archive \
-            -project Pangolin.xcodeproj \
-            -scheme Pangolin \
+            -project DrivetekConnect.xcodeproj \
+            -scheme DrivetekConnect \
             -configuration Release \
             -destination 'generic/platform=macOS' \
-            -archivePath "$RUNNER_TEMP/Pangolin.xcarchive" \
+            -archivePath "$RUNNER_TEMP/DrivetekConnect.xcarchive" \
             MARKETING_VERSION="$VERSION" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             OTHER_CODE_SIGN_FLAGS="--keychain $KEYCHAIN"
@@ -218,15 +218,15 @@ jobs:
             -c "Add :provisioningProfiles:$EXT_BUNDLE_ID string $EXT_PROFILE_NAME" \
             "$plist"
           xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/Pangolin.xcarchive" \
+            -archivePath "$RUNNER_TEMP/DrivetekConnect.xcarchive" \
             -exportOptionsPlist "$plist" \
             -exportPath "$RUNNER_TEMP/export"
-          # The target keeps its upstream name, so Xcode exports Pangolin.app. The
-          # bundle's directory name is not part of its signature; ship it under
-          # the Drivetek name.
+          # Xcode exports the target's product, DrivetekConnect.app. The bundle's
+          # directory name is not part of its signature; ship it under the
+          # display name.
           mkdir -p "$RUNNER_TEMP/dmg"
           app="$RUNNER_TEMP/dmg/$APP_NAME.app"
-          mv "$RUNNER_TEMP/export/Pangolin.app" "$app"
+          mv "$RUNNER_TEMP/export/DrivetekConnect.app" "$app"
           codesign --verify --deep --strict --verbose=2 "$app"
           ext="$app/Contents/Library/SystemExtensions/$EXT_BUNDLE_ID.systemextension"
           if ! codesign -d --entitlements - --xml "$ext" 2>/dev/null | grep -q packet-tunnel-provider-systemextension; then

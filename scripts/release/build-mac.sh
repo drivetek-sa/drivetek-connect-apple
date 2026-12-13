@@ -69,15 +69,15 @@ endgroup
 
 rm -rf "$work"
 mkdir -p "$work" "$out"
-archive=$work/Pangolin.xcarchive
+archive=$work/DrivetekConnect.xcarchive
 export_dir=$work/export
-app=$export_dir/Pangolin.app
-dmg=$out/Pangolin_Installer_${VERSION}.dmg
+app=$export_dir/DrivetekConnect.app
+dmg=$out/DrivetekConnect_Installer_${VERSION}.dmg
 
 group "Archive"
 xcodebuild archive \
-  -project Pangolin.xcodeproj \
-  -scheme Pangolin \
+  -project DrivetekConnect.xcodeproj \
+  -scheme DrivetekConnect \
   -configuration Release \
   -destination 'generic/platform=macOS' \
   -archivePath "$archive" \
@@ -102,13 +102,13 @@ if [[ $built_version != "$MARKETING_VERSION" || $built_build != "$BUILD_NUMBER" 
   echo "Built app is $built_version ($built_build), expected $MARKETING_VERSION ($BUILD_NUMBER)" >&2
   exit 1
 fi
-echo "Pangolin.app $built_version ($built_build), macOS $min_system+"
+echo "DrivetekConnect.app $built_version ($built_build), macOS $min_system+"
 endgroup
 
 if [[ $notarize == 1 ]]; then
   group "Notarize app"
-  ditto -c -k --keepParent "$app" "$work/Pangolin.zip"
-  scripts/release/notarize.sh "$work/Pangolin.zip" "$app"
+  ditto -c -k --keepParent "$app" "$work/DrivetekConnect.zip"
+  scripts/release/notarize.sh "$work/DrivetekConnect.zip" "$app"
   spctl --assess --type execute --verbose=2 "$app"
   endgroup
 fi
@@ -120,8 +120,8 @@ codesign -d --extract-certificates="$work/cert" "$app" 2>/dev/null
 identity=$(shasum -a 1 "$work/cert0" | awk '{print toupper($1)}')
 rm -f "$dmg"
 if [[ $dmg_tool == dmgcanvas ]]; then
-  "$dmgcanvas" Pangolin_Installer.dmgcanvas "$dmg" \
-    -setFilePath Pangolin.app "$app" \
+  "$dmgcanvas" DrivetekConnect_Installer.dmgcanvas "$dmg" \
+    -setFilePath DrivetekConnect.app "$app" \
     -identity "$identity"
 else
   # A throwaway virtualenv with the hash-pinned dmgbuild; nothing is installed

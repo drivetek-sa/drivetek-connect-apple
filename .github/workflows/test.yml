@@ -25,8 +25,8 @@ jobs:
 
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version-file: PangolinGo/go.mod
-          cache-dependency-path: PangolinGo/go.sum
+          go-version-file: DrivetekConnectGo/go.mod
+          cache-dependency-path: DrivetekConnectGo/go.sum
 
       - name: Select the newest Xcode
         run: |
@@ -36,7 +36,7 @@ jobs:
           DEVELOPER_DIR="$xcode/Contents/Developer" xcodebuild -version
 
       - name: Go vet
-        working-directory: PangolinGo
+        working-directory: DrivetekConnectGo
         run: go vet ./...
 
       - name: Go library (macOS and iOS)
@@ -44,7 +44,7 @@ jobs:
 
       - name: Build macOS app
         run: |
-          xcodebuild build -project Pangolin.xcodeproj -scheme Pangolin -configuration Release \
+          xcodebuild build -project DrivetekConnect.xcodeproj -scheme DrivetekConnect -configuration Release \
             -destination 'generic/platform=macOS' -derivedDataPath "$RUNNER_TEMP/dd" \
             -disableAutomaticPackageResolution -quiet CODE_SIGNING_ALLOWED=NO
 
@@ -53,7 +53,7 @@ jobs:
         # foldable iPhone's split layout) needs; build the fallback layout, as the Linux
         # xtool build does.
         run: |
-          xcodebuild build -project Pangolin.xcodeproj -scheme PangoliniOS -configuration Release \
+          xcodebuild build -project DrivetekConnect.xcodeproj -scheme DrivetekConnectiOS -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd" \
             -disableAutomaticPackageResolution -quiet CODE_SIGNING_ALLOWED=NO \
             'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) NO_ARRANGEMENT_VIEW'

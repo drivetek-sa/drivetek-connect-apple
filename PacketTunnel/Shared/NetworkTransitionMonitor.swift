@@ -36,9 +36,9 @@ class NetworkTransitionMonitor {
     private var lastInterfaceType: NWInterface.InterfaceType?
     private var wasUnsatisfied = false
 
-    private let logger: PangolinLog = {
+    private let logger: DrivetekConnectLog = {
         let subsystem = Bundle.main.bundleIdentifier ?? "sa.drivetek.connect.PacketTunnel"
-        return PangolinLog(subsystem: subsystem, category: "NetworkTransitionMonitor")
+        return DrivetekConnectLog(subsystem: subsystem, category: "NetworkTransitionMonitor")
     }()
 
     /// Called when a network transition requires socket rebinding
@@ -163,9 +163,9 @@ class NetworkTransitionMonitor {
         onSystemDNSChanged?(servers)
     }
 
-    private static let staticLogger: PangolinLog = {
+    private static let staticLogger: DrivetekConnectLog = {
         let subsystem = Bundle.main.bundleIdentifier ?? "sa.drivetek.connect.PacketTunnel"
-        return PangolinLog(subsystem: subsystem, category: "NetworkTransitionMonitor")
+        return DrivetekConnectLog(subsystem: subsystem, category: "NetworkTransitionMonitor")
     }()
 
     #if os(macOS)

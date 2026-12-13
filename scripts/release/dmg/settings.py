@@ -11,7 +11,7 @@
 # change the layout in DMG Canvas, replace DS_Store with the .DS_Store of a
 # DMG built from the new template.
 #
-# Defines (dmgbuild -D): app = path to Pangolin.app, volume_icon = .icns path,
+# Defines (dmgbuild -D): app = path to DrivetekConnect.app, volume_icon = .icns path,
 # format = disk image format (default ULFO; build-mac.sh builds UDRW, swaps
 # the .DS_Store, then converts to ULFO).
 

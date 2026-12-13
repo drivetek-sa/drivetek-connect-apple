@@ -1,5 +1,5 @@
-module PangolinGo {
-    header "PangolinGo/libpangolin.h"
+module DrivetekConnectGo {
+    header "DrivetekConnectGo/libdrivetekconnect.h"
     export *
 }
 

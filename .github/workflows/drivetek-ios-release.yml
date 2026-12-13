@@ -134,8 +134,8 @@ jobs:
 
       - uses: actions/setup-go@v7
         with:
-          go-version-file: PangolinGo/go.mod
-          cache-dependency-path: PangolinGo/go.sum
+          go-version-file: DrivetekConnectGo/go.mod
+          cache-dependency-path: DrivetekConnectGo/go.sum
 
       - name: Select the newest stable Xcode
         run: |
@@ -157,11 +157,11 @@ jobs:
         run: |
           set -euo pipefail
           xcodebuild archive \
-            -project Pangolin.xcodeproj \
-            -scheme PangoliniOS \
+            -project DrivetekConnect.xcodeproj \
+            -scheme DrivetekConnectiOS \
             -configuration Release \
             -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/PangoliniOS.xcarchive" \
+            -archivePath "$RUNNER_TEMP/DrivetekConnectiOS.xcarchive" \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             -disableAutomaticPackageResolution \
             -allowProvisioningUpdates \
@@ -173,7 +173,7 @@ jobs:
             MARKETING_VERSION="$VERSION" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             "SWIFT_ACTIVE_COMPILATION_CONDITIONS=\$(inherited) ${EXTRA_CONDITIONS:-}"
-          apps=("$RUNNER_TEMP"/PangoliniOS.xcarchive/Products/Applications/*.app)
+          apps=("$RUNNER_TEMP"/DrivetekConnectiOS.xcarchive/Products/Applications/*.app)
           plist="${apps[0]}/Info.plist"
           upstream=$(/usr/libexec/PlistBuddy -c 'Print :DrivetekUpstreamVersion' "$plist")
           if [ -z "$upstream" ]; then
@@ -195,7 +195,7 @@ jobs:
             -c "Add :thinning string <none>" \
             "$plist"
           if ! xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/PangoliniOS.xcarchive" \
+            -archivePath "$RUNNER_TEMP/DrivetekConnectiOS.xcarchive" \
             -exportPath "$RUNNER_TEMP/export" \
             -exportOptionsPlist "$plist" \
             -allowProvisioningUpdates \
@@ -282,4 +282,4 @@ jobs:
 
       - name: Remove the key
         if: always()
-        run: rm -rf "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP/export" "$RUNNER_TEMP/check" "$RUNNER_TEMP/PangoliniOS.xcarchive"
+        run: rm -rf "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP/export" "$RUNNER_TEMP/check" "$RUNNER_TEMP/DrivetekConnectiOS.xcarchive"

@@ -12,7 +12,7 @@
 # terra, or as a one-off launchd job in the gui/<uid> domain. The first stage
 # checks.
 #
-# Writes: PangolinGo/libpangolin*.{a,h}, .tmp/goroot, $DTC_DD (default
+# Writes: DrivetekConnectGo/libdrivetekconnect*.{a,h}, .tmp/goroot, $DTC_DD (default
 # /tmp/dtc-dd). Installs nothing; `xcrun devicectl device install app` does
 # that afterwards, over ssh.
 set -euo pipefail
@@ -28,19 +28,19 @@ if ! security show-keychain-info "$HOME/Library/Keychains/login.keychain-db" >/d
   exit 3
 fi
 
-# build-ios makes the archive; build-macos also writes PangolinGo/libpangolin.h,
+# build-ios makes the archive; build-macos also writes DrivetekConnectGo/libdrivetekconnect.h,
 # which module.modulemap names.
 echo "== Go tunnel library"
 make build
 
 echo "== xcodebuild (Release, generic iOS device)"
 rm -rf "$DD"
-xcodebuild -project Pangolin.xcodeproj -scheme PangoliniOS -configuration Release \
+xcodebuild -project DrivetekConnect.xcodeproj -scheme DrivetekConnectiOS -configuration Release \
   -destination 'generic/platform=iOS' -derivedDataPath "$DD" \
   DEVELOPMENT_TEAM="$TEAM" -allowProvisioningUpdates build
 
-APP=$DD/Build/Products/Release-iphoneos/PangoliniOS.app
-for appex in PacketTunneliOS PangolinLiveActivity PangolinShareiOS; do
+APP=$DD/Build/Products/Release-iphoneos/DrivetekConnectiOS.app
+for appex in PacketTunneliOS DrivetekConnectLiveActivity DrivetekConnectShareiOS; do
   [ -d "$APP/PlugIns/$appex.appex" ] || { echo "no $appex in $APP" >&2; exit 1; }
 done
 echo "== signature"

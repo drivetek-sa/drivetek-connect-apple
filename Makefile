@@ -3,8 +3,8 @@
 .DEFAULT_GOAL := all
 
 # Variables
-GO_DIR := PangolinGo
-LIB_NAME := libpangolin
+GO_DIR := DrivetekConnectGo
+LIB_NAME := libdrivetekconnect
 ARCHIVE := $(GO_DIR)/$(LIB_NAME).a
 HEADER := $(GO_DIR)/$(LIB_NAME).h
 ARCHIVE_ARM64 := $(GO_DIR)/$(LIB_NAME)_arm64.a
@@ -99,7 +99,7 @@ $(ARCHIVE_IOS_ARM64): $(GO_DIR)/main.go $(GO_DIR)/go.mod $(GOROOT)/.prepared
 	CGO_CFLAGS="-isysroot $$SDKROOT -arch arm64 -miphoneos-version-min=15.0" \
 	CGO_LDFLAGS="-isysroot $$SDKROOT -arch arm64 -miphoneos-version-min=15.0" \
 	go build --buildmode=c-archive -ldflags "$(GO_LDFLAGS)" -o $(LIB_NAME)_ios_arm64.a
-	@# module.modulemap imports libpangolin.h; the cgo header is the same for
+	@# module.modulemap imports libdrivetekconnect.h; the cgo header is the same for
 	@# every platform, so an iOS-only build provides it too.
 	cp $(HEADER_IOS_ARM64) $(HEADER)
 	@echo "iOS arm64 build complete: $(ARCHIVE_IOS_ARM64)"

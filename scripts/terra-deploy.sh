@@ -64,7 +64,7 @@ for _ in $(seq 360); do [ -s "$rc" ] && break; sleep 5; done
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null
 [ "$(cat "$rc" 2>/dev/null)" = 0 ] || { tail -20 "$log"; result build-failed "log=$log" 5; }
 
-app=$DD/Build/Products/Release-iphoneos/PangoliniOS.app
+app=$DD/Build/Products/Release-iphoneos/DrivetekConnectiOS.app
 build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")
 xcrun devicectl list devices 2>/dev/null | grep -q "$VENUS.*available" ||
   result venus-not-connected "build=$build" 3

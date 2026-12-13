@@ -44,12 +44,12 @@ endgroup
 
 rm -rf "$work"
 mkdir -p "$work"
-archive=$work/PangoliniOS.xcarchive
+archive=$work/DrivetekConnectiOS.xcarchive
 
 group "Archive"
 xcodebuild archive \
-  -project Pangolin.xcodeproj \
-  -scheme PangoliniOS \
+  -project DrivetekConnect.xcodeproj \
+  -scheme DrivetekConnectiOS \
   -configuration Release \
   -destination 'generic/platform=iOS' \
   -archivePath "$archive" \

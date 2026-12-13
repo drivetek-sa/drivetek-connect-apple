@@ -12,7 +12,7 @@
 
 // Function that Go can call to log via os.log
 // subsystem: the subsystem identifier (e.g., "sa.drivetek.connect.PacketTunnel")
-// category: the category (e.g., "PangolinGo")
+// category: the category (e.g., "DrivetekConnectGo")
 // level: log level (0=debug, 1=info, 2=default, 3=error, 4=fault)
 // message: the log message
 void goLogToOSLog(const char* subsystem, const char* category, int level, const char* message);

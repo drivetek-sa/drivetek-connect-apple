@@ -83,8 +83,8 @@ jobs:
 
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version-file: PangolinGo/go.mod
-          cache-dependency-path: PangolinGo/go.sum
+          go-version-file: DrivetekConnectGo/go.mod
+          cache-dependency-path: DrivetekConnectGo/go.sum
 
       - name: Show toolchain
         run: |
@@ -128,8 +128,8 @@ jobs:
         with:
           name: mac-release
           path: |
-            ${{ runner.temp }}/out/Pangolin_Installer_*.dmg
-            ${{ runner.temp }}/out/Pangolin_Installer_*.dmg.sha256
+            ${{ runner.temp }}/out/DrivetekConnect_Installer_*.dmg
+            ${{ runner.temp }}/out/DrivetekConnect_Installer_*.dmg.sha256
             ${{ runner.temp }}/out/appcast.xml
             ${{ runner.temp }}/out/${{ needs.check.outputs.version }}.xml
           if-no-files-found: error
@@ -160,7 +160,7 @@ jobs:
           prerelease: ${{ needs.check.outputs.prerelease == 'true' }}
           fail_on_unmatched_files: true
           files: |
-            out/Pangolin_Installer_*.dmg
-            out/Pangolin_Installer_*.dmg.sha256
+            out/DrivetekConnect_Installer_*.dmg
+            out/DrivetekConnect_Installer_*.dmg.sha256
             out/appcast.xml
             out/${{ needs.check.outputs.version }}.xml

@@ -1,0 +1,1 @@
+../../../../../DrivetekConnect/Shared/PrivateResourcesModel.swift

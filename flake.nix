@@ -17,7 +17,7 @@
           packages = let
             go = pkgs.go.overrideAttrs (o: {
               patches = [
-                ./PangolinGo/goruntime-boottime-over-monotonic.diff
+                ./DrivetekConnectGo/goruntime-boottime-over-monotonic.diff
               ];
             });
           in [

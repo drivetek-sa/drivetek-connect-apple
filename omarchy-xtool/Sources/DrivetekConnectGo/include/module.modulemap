@@ -1,0 +1,8 @@
+// What the Xcode build gives the tunnel through module.modulemap and
+// PacketTunnel-Bridging-Header.h, as one module.
+module DrivetekConnectGo {
+    header "libdrivetekconnect.h"
+    header "GoLoggerBridge.h"
+    header "TunnelFileDescriptor.h"
+    export *
+}

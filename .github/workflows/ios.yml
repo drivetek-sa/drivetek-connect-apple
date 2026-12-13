@@ -88,8 +88,8 @@ jobs:
 
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version-file: PangolinGo/go.mod
-          cache-dependency-path: PangolinGo/go.sum
+          go-version-file: DrivetekConnectGo/go.mod
+          cache-dependency-path: DrivetekConnectGo/go.sum
 
       - name: Show toolchain
         run: |

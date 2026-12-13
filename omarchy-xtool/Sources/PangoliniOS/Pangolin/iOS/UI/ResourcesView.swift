@@ -1,1 +1,0 @@
-../../../../../../Pangolin/iOS/UI/ResourcesView.swift
