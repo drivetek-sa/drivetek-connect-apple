@@ -6,6 +6,15 @@
     <description>Updates for Drivetek Connect</description>
     <language>en</language>
     <item>
+      <title>Version 1.2 - 0.16.2</title>
+      <pubDate>Sun, 13 Dec 2026 10:54:02 GMT</pubDate>
+      <sparkle:version>1020000</sparkle:version>
+      <sparkle:shortVersionString>1.2 - 0.16.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/t1nk333r/drivetek-connect-apple/releases/tag/dtc-mac-1.2</sparkle:fullReleaseNotesLink>
+      <enclosure url="https://github.com/t1nk333r/drivetek-connect-apple/releases/download/dtc-mac-1.2/Drivetek_Connect-1.2.dmg" type="application/octet-stream" sparkle:edSignature="DZRwHWu8o92w68dcK/Q/cyxA493uLlhAMargBBsYlsB9GWrwatOMpOMcY+PYnBxxrzV8kAdE7V/FD3vyLFc6DQ==" length="15485314" />
+    </item>
+    <item>
       <title>Version 1.0 - 0.16.2</title>
       <pubDate>Sun, 13 Dec 2026 01:39:48 GMT</pubDate>
       <sparkle:version>1000000</sparkle:version>
