@@ -210,7 +210,7 @@ jobs:
           app=${found[0]}
           for bundle in "$app" "$app"/PlugIns/*.appex; do
             ents=$(codesign -d --entitlements - --xml "$bundle" 2>/dev/null)
-            info=$(codesign -dv "$bundle" 2>&1)
+            info=$(codesign -dvv "$bundle" 2>&1)
             echo "$(basename "$bundle"): $(grep -m1 '^Authority=' <<< "$info")"
             if ! grep -q group.sa.drivetek.connect <<< "$ents"; then
               echo "::error::$(basename "$bundle") lacks the App Group group.sa.drivetek.connect"
