@@ -66,13 +66,14 @@ struct AboutContentView: View {
                     } header: {
                         Text("Application")
                     } footer: {
-                        Text("Drivetek Connect is a rebranded build of the Pangolin client.")
+                        // The attribution AGPL-3.0 asks for.
+                        Link("Based on Pangolin by Fossorial, Inc., AGPL-3.0",
+                             destination: URL(string: "https://github.com/fosrl/apple")!)
                             .font(.system(size: 11))
-                            .foregroundColor(.secondary)
                     }
                     
                     Section {
-                        Link(destination: URL(string: "https://docs.pangolin.net/")!) {
+                        Link(destination: URL(string: "https://github.com/t1nk333r/drivetek-connect-apple/blob/drivetek/DRIVETEK.md")!) {
                             HStack {
                                 Text("Documentation")
                                     .font(.system(size: 13))
@@ -83,48 +84,8 @@ struct AboutContentView: View {
                             }
                         }
                         .foregroundColor(.accentColor)
-                        
-                        Link(destination: URL(string: "https://docs.pangolin.net/about/how-pangolin-works")!) {
-                            HStack {
-                                Text("How Pangolin Works")
-                                    .font(.system(size: 13))
-                                Spacer()
-                                Image(systemName: "arrow.up.forward")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.secondary)
-                            }
-                        }
-                        .foregroundColor(.accentColor)
                     } header: {
                         Text("Resources")
-                    }
-                    
-                    Section {
-                        Link(destination: URL(string: "https://pangolin.net/tos")!) {
-                            HStack {
-                                Text("Terms of Service")
-                                    .font(.system(size: 13))
-                                Spacer()
-                                Image(systemName: "arrow.up.forward")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.secondary)
-                            }
-                        }
-                        .foregroundColor(.accentColor)
-                        
-                        Link(destination: URL(string: "https://pangolin.net/privacy")!) {
-                            HStack {
-                                Text("Privacy Policy")
-                                    .font(.system(size: 13))
-                                Spacer()
-                                Image(systemName: "arrow.up.forward")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.secondary)
-                            }
-                        }
-                        .foregroundColor(.accentColor)
-                    } header: {
-                        Text("Legal")
                     }
 
                     Section {

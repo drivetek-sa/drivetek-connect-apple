@@ -3,12 +3,12 @@ import Foundation
 import os.log
 
 #if os(macOS)
-/// Companion mode: the Pangolin CLI signs in with this app's session. It reads
+/// Companion mode: the Drivetek Connect CLI signs in with this app's session. It reads
 /// account details from accounts.json and asks the app for the secrets, which
 /// live in this app's Keychain items, over a Unix socket next to accounts.json.
 ///
 /// The protocol matches the Windows and Linux desktop apps: the request is a
-/// little-endian uint32 length and the Pangolin user id; the reply is a uint32
+/// little-endian uint32 length and the server's user id; the reply is a uint32
 /// status, a uint32 length and a payload (secrets JSON, or an error message).
 ///
 /// Only processes running as this user, or root (the CLI under sudo), may ask.

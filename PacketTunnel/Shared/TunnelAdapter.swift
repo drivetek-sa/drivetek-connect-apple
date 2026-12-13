@@ -98,18 +98,19 @@ public class TunnelAdapter {
         DrivetekConnectGo.setLogLevel(Int32(LogLevel.debug.rawValue))
 
         // Get app version from bundle (semver)
-        // olm reports the upstream version to the server, as from the stock client.
+        // olm reports the upstream release this build is rebased on; the user agent carries
+        // the Drivetek version.
         let appVersion = (Bundle.main.infoDictionary?["DrivetekUpstreamVersion"] as? String).flatMap({ $0.isEmpty ? nil : $0 })
             ?? Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
         #if os(iOS)
             let agent: String
             if UIDevice.current.userInterfaceIdiom == .pad {
-                agent = "Pangolin iPadOS"
+                agent = "Drivetek Connect iPadOS"
             } else {
-                agent = "Pangolin iOS"
+                agent = "Drivetek Connect iOS"
             }
         #else
-            let agent = "Pangolin macOS"
+            let agent = "Drivetek Connect macOS"
         #endif
 
         // Use the shared function to get the platform-appropriate socket path
@@ -449,7 +450,7 @@ public class TunnelAdapter {
             "Starting network settings polling (interval: %.1f seconds)", log: logger, type: .debug,
             pollInterval)
 
-        let queue = DispatchQueue(label: "com.pangolin.tunnel.settings-poll", qos: .utility)
+        let queue = DispatchQueue(label: "sa.drivetek.connect.tunnel.settings-poll", qos: .utility)
         let timer = DispatchSource.makeTimerSource(queue: queue)
         timer.schedule(deadline: .now() + pollInterval, repeating: pollInterval)
         timer.setEventHandler { [weak self] in

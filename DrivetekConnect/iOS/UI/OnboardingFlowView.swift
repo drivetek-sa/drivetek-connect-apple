@@ -207,21 +207,8 @@ private struct OnboardingWelcomePage: View {
             .controlSize(.large)
             .padding(.top, 4)
 
-            // Footer help text (kept above the page indicator)
-            if let docsURL = URL(string: "https://docs.pangolin.net/about/how-pangolin-works") {
-                HStack(spacing: 4) {
-                    Text("New to Pangolin?")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                    Link("Learn more.", destination: docsURL)
-                        .font(.caption)
-                }
-                .padding(.top, 12)
-                // Extra bottom padding so dots don't overlap the help text
-                .padding(.bottom, 56)
-            } else {
-                Spacer().frame(height: 56)
-            }
+            // Room for the page indicator
+            Spacer().frame(height: 56)
         }
     }
 }
@@ -252,7 +239,7 @@ private struct OnboardingPrivacyPage: View {
                     "Your traffic is end-to-end encrypted and is never readable by us or anyone outside your network."
                 )
                 Text(
-                    "If you're using a self-hosted Pangolin server, all data remains on your server and is never sent to our servers."
+                    "If you sign in to your own server, all data remains on that server and is never sent to ours."
                 )
             }
             .font(.body)
@@ -281,33 +268,8 @@ private struct OnboardingPrivacyPage: View {
             .controlSize(.large)
             .padding(.top, 4)
 
-            // Footer help text (kept above the page indicator)
-            if let termsURL = URL(string: "https://pangolin.net/tos"),
-               let privacyURL = URL(string: "https://pangolin.net/privacy") {
-                let attributed: AttributedString = {
-                    var string = AttributedString(
-                        "By continuing, you agree to our Terms of Service and Privacy Policy."
-                    )
-                    if let range = string.range(of: "Terms of Service") {
-                        string[range].link = termsURL
-                    }
-                    if let range = string.range(of: "Privacy Policy") {
-                        string[range].link = privacyURL
-                    }
-                    return string
-                }()
-
-                Text(attributed)
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal)
-                    .padding(.top, 12)
-                    // Extra bottom padding so dots don't overlap the help text
-                    .padding(.bottom, 56)
-            } else {
-                Spacer().frame(height: 56)
-            }
+            // Room for the page indicator
+            Spacer().frame(height: 56)
         }
     }
 }

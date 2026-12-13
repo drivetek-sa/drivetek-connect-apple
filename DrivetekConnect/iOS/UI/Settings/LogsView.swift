@@ -4,7 +4,7 @@ import UIKit
 import UniformTypeIdentifiers
 
 /// Messages from the app and the tunnel, newest at the bottom, with share and copy, like the Logs
-/// tab of the other Pangolin clients.
+/// tab of the desktop apps.
 struct LogsView: View {
     @ObservedObject private var store = LogStore.shared
     /// Whether the newest message is on screen, so new messages scroll into view.

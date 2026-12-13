@@ -131,7 +131,7 @@ struct AnimatedLoadingIcon: View {
 }
 
 final class DrivetekConnectAppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
-    /// Serves this app's session to the Pangolin CLI in companion mode.
+    /// Serves this app's session to the Drivetek Connect CLI in companion mode.
     private var cliSecretsServer: CLISecretsServer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -237,7 +237,7 @@ struct DrivetekConnectApp: App {
                 tunnelManager: tunnelMgr))
     }
 
-    /// Applies present pangolin.json update keys to Sparkle. Absent keys leave Sparkle prefs alone.
+    /// Applies present drivetek-connect.json update keys to Sparkle. Absent keys leave Sparkle prefs alone.
     private static func applyUpdateSettings(from configManager: ConfigManager, to updater: SPUUpdater) {
         var didChangeSchedulerSettings = false
 

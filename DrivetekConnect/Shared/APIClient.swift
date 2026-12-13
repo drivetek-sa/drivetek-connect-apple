@@ -67,16 +67,15 @@ class APIClient: ObservableObject {
 
     private var agentName: String {
         #if os(iOS)
-        let platform = "iOS"
+        let platform = "ios"
         #elseif os(macOS)
-        let platform = "macOS"
+        let platform = "macos"
         #else
-        let platform = "Unknown"
+        let platform = "unknown"
         #endif
-        // The server sees the upstream version, as from the stock client.
-        let version = (Bundle.main.infoDictionary?["DrivetekUpstreamVersion"] as? String).flatMap({ $0.isEmpty ? nil : $0 })
-            ?? Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown"
-        return "pangolin-\(platform)-\(version)"
+        // drivetek-connect-<platform>-<Drivetek version>, as the other Drivetek apps send.
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown"
+        return "drivetek-connect-\(platform)-\(version)"
     }
     
     private let session: URLSession

@@ -2,9 +2,7 @@
 
 Contributions are welcome! 
 
-Please see the contribution and local development guide on the docs page before getting started:
-
-https://docs.pangolin.net/development/contributing
+Please see [DRIVETEK.md](DRIVETEK.md) for how this fork is built and released before getting started.
 
 ### Licensing Considerations
 

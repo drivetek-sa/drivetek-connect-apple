@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Logs in to a Pangolin server with device login, shown as a sheet on the
+/// Logs in to a server with device login, shown as a sheet on the
 /// Accounts section. The user picks a server, approves the code in their
 /// browser, and the new account becomes active.
 struct AddAccountSheet: View {
@@ -109,12 +109,12 @@ struct AddAccountSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             header(
                 title: "Add Account",
-                subtitle: "Log in to Drivetek or to your own Pangolin server.")
+                subtitle: "Log in to Drivetek or to your own server.")
 
             Picker("Server", selection: $server) {
                 serverOption(title: "Drivetek", detail: "p.aloqaili.xyz")
                     .tag(Server.drivetek)
-                serverOption(title: "Self-hosted or dedicated", detail: "Your organization's Pangolin server")
+                serverOption(title: "Self-hosted or dedicated", detail: "Your organization's own server")
                     .tag(Server.selfHosted)
             }
             .pickerStyle(.radioGroup)
@@ -124,7 +124,7 @@ struct AddAccountSheet: View {
                 TextField(
                     "Server URL", text: $selfHostedURL,
                     // Verbatim, or the URL is styled as a link.
-                    prompt: Text(verbatim: "https://pangolin.example.com")
+                    prompt: Text(verbatim: "https://connect.example.com")
                 )
                 .textFieldStyle(.roundedBorder)
                 .padding(.leading, 20)
@@ -133,8 +133,6 @@ struct AddAccountSheet: View {
             if let errorMessage {
                 errorLabel(errorMessage)
             }
-
-            legalNotice
         }
     }
 
@@ -291,21 +289,6 @@ struct AddAccountSheet: View {
             .font(.system(size: 12))
             .foregroundStyle(.red)
             .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var legalNotice: some View {
-        HStack(spacing: 4) {
-            Text("By continuing, you agree to the")
-            Link(destination: URL(string: "https://pangolin.net/tos")!) {
-                Text("Terms of Service").underline()
-            }
-            Text("and")
-            Link(destination: URL(string: "https://pangolin.net/privacy")!) {
-                Text("Privacy Policy").underline()
-            }
-        }
-        .font(.system(size: 11))
-        .foregroundStyle(.secondary)
     }
 
     // MARK: - Login

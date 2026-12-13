@@ -12,7 +12,7 @@ class ConfigManager: ObservableObject {
     @Published private(set) var activeOrgName: String?
     @Published private(set) var serverSettings: ClientSettings?
 
-    /// Drivetek's server, built in where upstream has Pangolin Cloud.
+    /// Drivetek's server, the built-in default.
     static let defaultHostname = "https://p.aloqaili.xyz"
     /// The server's earlier name; its API still answers there.
     private static let formerDefaultHostname = "https://pangolin.aloqaili.xyz"

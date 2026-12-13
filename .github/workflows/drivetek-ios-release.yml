@@ -263,7 +263,7 @@ jobs:
           else
             gh release create "$TAG" "dist/$IPA_NAME" --verify-tag \
               --title "$APP_NAME $DISPLAY_VERSION for iOS" \
-              --notes "Drivetek Connect $DISPLAY_VERSION for iOS (build $BUILD_NUMBER), development-signed for team $TEAM_ID: it installs only on the $DEVICES iPhone(s) registered when it was built, with Xcode's devicectl (scripts/terra-install-ipa.sh). Source (AGPL-3.0): https://github.com/$GITHUB_REPOSITORY, a rebrand of the Pangolin client."
+              --notes "Drivetek Connect $DISPLAY_VERSION for iOS (build $BUILD_NUMBER), development-signed for team $TEAM_ID: it installs only on the $DEVICES iPhone(s) registered when it was built, with Xcode's devicectl (scripts/terra-install-ipa.sh). Source (AGPL-3.0): https://github.com/$GITHUB_REPOSITORY."
           fi
 
       - name: Revoke the earlier builds' development certificates

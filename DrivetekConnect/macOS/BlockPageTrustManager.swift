@@ -35,7 +35,7 @@ final class BlockPageTrustManager: ObservableObject {
     private static let declinedKey = "net.pangolin.Pangolin.BlockPage.declinedCAs"
 
     private let logger: DrivetekConnectLog = {
-        let subsystem = Bundle.main.bundleIdentifier ?? "net.pangolin.Pangolin"
+        let subsystem = Bundle.main.bundleIdentifier ?? "sa.drivetek.connect"
         return DrivetekConnectLog(subsystem: subsystem, category: "BlockPageTrust")
     }()
 
@@ -77,7 +77,7 @@ final class BlockPageTrustManager: ObservableObject {
         } catch BlockPageTrustError.canceled {
             return
         } catch {
-            showError("Pangolin could not remove the certificate.", error)
+            showError("Drivetek Connect could not remove the certificate.", error)
             return
         }
         await recheck()
@@ -101,7 +101,7 @@ final class BlockPageTrustManager: ObservableObject {
         } catch BlockPageTrustError.canceled {
             return
         } catch {
-            showError("Pangolin could not install the certificate.", error)
+            showError("Drivetek Connect could not install the certificate.", error)
             return
         }
         refreshLocal()
@@ -117,7 +117,7 @@ final class BlockPageTrustManager: ObservableObject {
         } catch BlockPageTrustError.canceled {
             return
         } catch {
-            showError("Pangolin could not remove the certificate.", error)
+            showError("Drivetek Connect could not remove the certificate.", error)
             return
         }
         refreshLocal()
@@ -146,10 +146,10 @@ final class BlockPageTrustManager: ObservableObject {
 
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = "Trust the Pangolin certificate?"
+        alert.messageText = "Trust the block page certificate?"
         alert.informativeText =
             "Some features your organization uses need this Mac to trust a certificate that "
-            + "Pangolin created for this Mac only and uses for nothing else. macOS will ask "
+            + "Drivetek Connect created for this Mac only and uses for nothing else. macOS will ask "
             + "for an administrator's password.\n\nYou can change this later in Settings > "
             + "General."
         alert.alertStyle = .informational
@@ -176,7 +176,7 @@ final class BlockPageTrustManager: ObservableObject {
             // The user closed the password prompt; asking again from Settings still works.
             return
         } catch {
-            showError("Pangolin could not trust the certificate.", error)
+            showError("Drivetek Connect could not trust the certificate.", error)
             return
         }
         await recheck()
@@ -324,7 +324,7 @@ struct BlockPageTrustSection: View {
         Section(header: Text("Certificate")) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Pangolin Certificate")
+                    Text("Block Page Certificate")
                         .font(.system(size: 13))
                     Text(description)
                         .font(.system(size: 11))
@@ -359,10 +359,10 @@ struct BlockPageTrustSection: View {
     }
 
     private static let installedText =
-        "Installed. This Mac trusts a certificate that Pangolin created for it only."
+        "Installed. This Mac trusts a certificate that Drivetek Connect created for it only."
     private static let notInstalledText =
         "Not installed. Some features your organization uses need this Mac to trust a "
-        + "certificate that Pangolin creates for it only."
+        + "certificate that Drivetek Connect creates for it only."
 
     private var description: String {
         guard let status = manager.status else {
@@ -374,6 +374,6 @@ struct BlockPageTrustSection: View {
         if status.needsTrust == true {
             return Self.notInstalledText
         }
-        return status.error ?? "Pangolin could not check the certificate."
+        return status.error ?? "Drivetek Connect could not check the certificate."
     }
 }

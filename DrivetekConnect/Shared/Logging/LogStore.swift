@@ -23,7 +23,7 @@ nonisolated struct LogEntry: Identifiable, Hashable, Sendable {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd'T'HHmmss"
-        return "pangolin-log-\(formatter.string(from: date)).txt"
+        return "drivetek-connect-log-\(formatter.string(from: date)).txt"
     }
 }
 

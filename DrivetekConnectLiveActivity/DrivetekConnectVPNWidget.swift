@@ -35,7 +35,7 @@ struct DrivetekConnectVPNWidgetProvider: TimelineProvider {
                 isBusy: false,
                 isOnDemandEnabled: false,
                 organizationName: "Acme Corp",
-                serverHostname: "pangolin.example.com",
+                serverHostname: "connect.example.com",
                 updatedAt: Date()
             )
         )

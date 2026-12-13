@@ -765,25 +765,7 @@ struct HomeTabView: View {
                             .buttonStyle(.plain)
                         }
                         
-                        if let docsURL = URL(string: "https://docs.pangolin.net/about/how-pangolin-works") {
-                            Link(destination: docsURL) {
-                                HStack {
-                                    Text("How Pangolin Works")
-                                        .foregroundColor(.primary)
-                                    
-                                    Spacer()
-                                    
-                                    Image(systemName: "arrow.up.forward")
-                                        .foregroundColor(.secondary)
-                                        .font(.caption)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        
-                        if let docsURL = URL(string: "https://docs.pangolin.net") {
+                        if let docsURL = URL(string: "https://github.com/t1nk333r/drivetek-connect-apple/blob/drivetek/DRIVETEK.md") {
                             Link(destination: docsURL) {
                                 HStack {
                                     Text("Documentation")

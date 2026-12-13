@@ -309,7 +309,7 @@ jobs:
             [ "$PRERELEASE" = true ] && prerelease="--prerelease"
             gh release create "$TAG" "dist/$DMG_NAME" --verify-tag $prerelease \
               --title "$APP_NAME $DISPLAY_VERSION for macOS" \
-              --notes "Drivetek Connect $DISPLAY_VERSION for macOS (build $BUILD_NUMBER), signed with Developer ID and notarized. Installed copies update themselves through Sparkle. Source (AGPL-3.0): https://github.com/$GITHUB_REPOSITORY, a rebrand of the Pangolin client."
+              --notes "Drivetek Connect $DISPLAY_VERSION for macOS (build $BUILD_NUMBER), signed with Developer ID and notarized. Installed copies update themselves through Sparkle. Source (AGPL-3.0): https://github.com/$GITHUB_REPOSITORY."
           fi
 
       - name: Publish the appcast to gh-pages

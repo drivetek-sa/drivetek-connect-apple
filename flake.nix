@@ -1,5 +1,5 @@
 {
-  description = "Official Pangolin macOS VPN client";
+  description = "Drivetek Connect for macOS and iOS";
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs?ref=nixos-unstable";
@@ -13,7 +13,7 @@
 
       perSystem = {pkgs, ...}: {
         devShells.default = pkgs.mkShellNoCC {
-          name = "pangolin-apple-shell";
+          name = "drivetek-connect-apple-shell";
           packages = let
             go = pkgs.go.overrideAttrs (o: {
               patches = [

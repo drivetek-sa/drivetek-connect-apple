@@ -6,12 +6,11 @@ import Foundation
 import os.log
 
 #if os(macOS)
-/// Installs the latest Pangolin CLI into /usr/local/bin, where its install
-/// script (get-cli.sh) puts it. Like that script, it asks the Fossorial API for
-/// the latest version and the release assets' checksums, then downloads the
-/// asset from that version's GitHub release and checks it. macOS asks
-/// for an administrator's password when that directory isn't writable, as
-/// Windows asks through UAC and Linux through polkit.
+/// Installs the latest Drivetek Connect CLI (`drivetek-connect`) into /usr/local/bin, where
+/// its install script (get-cli.sh) puts it. Like that script, it takes the latest GitHub
+/// release of t1nk333r/drivetek-connect-cli, downloads this Mac's asset and checks it
+/// against the release's SHA256SUMS. macOS asks for an administrator's password when that
+/// directory isn't writable, as Windows asks through UAC and Linux through polkit.
 final class CLIInstaller: ObservableObject {
     static let shared = CLIInstaller()
 
@@ -26,10 +25,12 @@ final class CLIInstaller: ObservableObject {
     @Published private(set) var isInstalled = false
 
     static let installDirectory = "/usr/local/bin"
-    static let binaryName = "pangolin"
-    private static let releaseAPIURL = URL(string: "https://api.fossorial.io/api/v1/versions/cli")!
-    private static let releaseDownloadURL = "https://github.com/fosrl/cli/releases/download"
-    private static let userAgent = "pangolin-client-cli-installer"
+    static let binaryName = "drivetek-connect"
+    private static let releaseAPIURL = URL(
+        string: "https://api.github.com/repos/t1nk333r/drivetek-connect-cli/releases/latest")!
+    private static let releaseDownloadURL = "https://github.com/t1nk333r/drivetek-connect-cli/releases/download"
+    private static let checksumsAsset = "SHA256SUMS"
+    private static let userAgent = "drivetek-connect-macos-cli-installer"
 
     private static let logger: DrivetekConnectLog = {
         let subsystem = Bundle.main.bundleIdentifier ?? "sa.drivetek.connect"
@@ -56,18 +57,18 @@ final class CLIInstaller: ObservableObject {
     func install() {
         guard phase != .installing else { return }
         phase = .installing
-        os_log("Starting Pangolin CLI install", log: Self.logger, type: .info)
+        os_log("Starting CLI install", log: Self.logger, type: .info)
 
         Task {
             do {
                 try await Self.performInstall()
                 phase = .done
             } catch CLIInstallError.cancelled {
-                os_log("Pangolin CLI install cancelled", log: Self.logger, type: .info)
+                os_log("CLI install cancelled", log: Self.logger, type: .info)
                 phase = .confirm
             } catch {
                 os_log(
-                    "Failed to install Pangolin CLI: %{public}@",
+                    "Failed to install the CLI: %{public}@",
                     log: Self.logger, type: .error, error.localizedDescription)
                 phase = .error(error.localizedDescription)
             }
@@ -77,7 +78,7 @@ final class CLIInstaller: ObservableObject {
 
     // MARK: - Detection
 
-    /// The pangolin binary a new terminal would find, if any. Apps launch with
+    /// The drivetek-connect binary a new terminal would find, if any. Apps launch with
     /// a minimal PATH, so this looks where a login shell's PATH would: the
     /// directories in /etc/paths and /etc/paths.d, plus common user and
     /// Homebrew directories.
@@ -112,21 +113,25 @@ final class CLIInstaller: ObservableObject {
     // MARK: - Install
 
     private static func performInstall() async throws {
-        let asset = "pangolin-cli_darwin_\(isAppleSilicon() ? "arm64" : "amd64")"
+        let asset = "drivetek-connect_darwin_\(isAppleSilicon() ? "arm64" : "amd64")"
         let release = try await latestRelease()
-        guard let digest = release.assetDigests[asset]?.lowercased(), isSHA256Hex(digest) else {
+        let base = "\(releaseDownloadURL)/\(release.tag)"
+        guard let url = URL(string: "\(base)/\(asset)"),
+            let sumsURL = URL(string: "\(base)/\(checksumsAsset)")
+        else {
+            throw CLIInstallError.message("Couldn't build the download URL for CLI \(release.version).")
+        }
+        let sums = try await fetchChecksums(sumsURL)
+        guard let digest = sums[asset], isSHA256Hex(digest) else {
             throw CLIInstallError.message(
                 "CLI \(release.version) has no published checksum for \(asset).")
         }
-        guard let url = URL(string: "\(releaseDownloadURL)/\(release.version)/\(asset)") else {
-            throw CLIInstallError.message("Couldn't build the download URL for CLI \(release.version).")
-        }
         os_log(
-            "Installing Pangolin CLI %{public}@ from %{public}@",
+            "Installing CLI %{public}@ from %{public}@",
             log: logger, type: .info, release.version, url.absoluteString)
 
         let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("pangolin-cli-install-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("drivetek-connect-cli-install-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tempDir) }
 
@@ -139,7 +144,7 @@ final class CLIInstaller: ObservableObject {
 
         try installBinary(from: downloaded)
         os_log(
-            "Installed Pangolin CLI %{public}@ at %{public}@/%{public}@",
+            "Installed CLI %{public}@ at %{public}@/%{public}@",
             log: logger, type: .info, release.version, installDirectory, binaryName)
     }
 
@@ -177,7 +182,7 @@ final class CLIInstaller: ObservableObject {
     /// on behalf of this app.
     private static func runAsAdministrator(_ command: String) throws {
         do {
-            try AdministratorShell.run(command, prompt: "Drivetek Connect wants to install the Pangolin CLI.")
+            try AdministratorShell.run(command, prompt: "Drivetek Connect wants to install the Drivetek Connect CLI.")
         } catch AdministratorShell.Failure.canceled {
             throw CLIInstallError.cancelled
         } catch AdministratorShell.Failure.failed(let message) {
@@ -192,23 +197,20 @@ final class CLIInstaller: ObservableObject {
     // MARK: - Release
 
     private struct Release {
+        /// The release's tag, as it appears in download URLs.
+        let tag: String
+        /// The tag without a leading "v", for messages.
         let version: String
-        let assetDigests: [String: String]
     }
 
     private struct ReleaseResponse: Decodable {
-        struct Data: Decodable {
-            let latestVersion: String
-            let assetDigests: [String: String]?
-        }
-
-        let data: Data
+        let tag_name: String
     }
 
     private static func latestRelease() async throws -> Release {
         var request = URLRequest(url: releaseAPIURL)
         request.timeoutInterval = 15
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
 
         let data: Data
@@ -216,27 +218,54 @@ final class CLIInstaller: ObservableObject {
         do {
             (data, response) = try await URLSession.shared.data(for: request)
         } catch {
-            throw CLIInstallError.message("Failed to get the latest CLI version: \(error.localizedDescription)")
+            throw CLIInstallError.message("Failed to get the latest CLI release: \(error.localizedDescription)")
         }
         if let http = response as? HTTPURLResponse, http.statusCode != 200 {
-            throw CLIInstallError.message("CLI version API returned \(http.statusCode).")
+            throw CLIInstallError.message(
+                http.statusCode == 404
+                    ? "The Drivetek Connect CLI has no release yet."
+                    : "GitHub returned \(http.statusCode) for the latest CLI release.")
         }
         let body: ReleaseResponse
         do {
             body = try JSONDecoder().decode(ReleaseResponse.self, from: data)
         } catch {
-            throw CLIInstallError.message("Failed to read the latest CLI version.")
+            throw CLIInstallError.message("Failed to read the latest CLI release.")
         }
 
-        // Only the characters get-cli.sh accepts, so the version can't change
-        // the shape of the download URL.
-        var version = body.data.latestVersion
-        if version.hasPrefix("v") { version.removeFirst() }
-        let allowed = CharacterSet(charactersIn: "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz.+-")
-        guard !version.isEmpty, version.unicodeScalars.allSatisfy(allowed.contains) else {
-            throw CLIInstallError.message("CLI version API returned an invalid version.")
+        // Only characters that can't change the shape of the download URL.
+        let tag = body.tag_name
+        let allowed = CharacterSet(charactersIn: "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz._+-")
+        guard !tag.isEmpty, tag.unicodeScalars.allSatisfy(allowed.contains) else {
+            throw CLIInstallError.message("GitHub returned an invalid CLI release tag.")
         }
-        return Release(version: version, assetDigests: body.data.assetDigests ?? [:])
+        return Release(tag: tag, version: tag.hasPrefix("v") ? String(tag.dropFirst()) : tag)
+    }
+
+    /// The release's SHA256SUMS (`<sha256>  <file>` lines, as sha256sum writes them), by file.
+    private static func fetchChecksums(_ url: URL) async throws -> [String: String] {
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 30
+        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.data(for: request)
+        } catch {
+            throw CLIInstallError.message("Failed to download the CLI checksums: \(error.localizedDescription)")
+        }
+        if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+            throw CLIInstallError.message("CLI checksums download failed with \(http.statusCode).")
+        }
+        var sums: [String: String] = [:]
+        for line in String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline) {
+            let fields = line.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
+            guard fields.count == 2 else { continue }
+            var name = fields[1].trimmingCharacters(in: .whitespaces)
+            if name.hasPrefix("*") { name.removeFirst() }  // sha256sum's binary mode marker
+            sums[name] = fields[0].lowercased()
+        }
+        return sums
     }
 
     private static func isSHA256Hex(_ value: String) -> Bool {

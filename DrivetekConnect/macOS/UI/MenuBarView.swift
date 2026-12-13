@@ -1171,22 +1171,13 @@ struct MoreSubmenu: View {
 
     var body: some View {
         MenuSectionHeader(title: "Support")
-        MenuItem(title: "How Pangolin Works") {
-            openURL("https://docs.pangolin.net/about/how-pangolin-works")
-        }
         MenuItem(title: "Documentation") {
-            openURL("https://docs.pangolin.net/")
+            openURL("https://github.com/t1nk333r/drivetek-connect-apple/blob/drivetek/DRIVETEK.md")
         }
 
         MenuSeparator()
 
         MenuSectionHeader(title: "© \(String(Calendar.current.component(.year, from: Date()))) Fossorial, Inc.")
-        MenuItem(title: "Terms of Service") {
-            openURL("https://pangolin.net/tos")
-        }
-        MenuItem(title: "Privacy Policy") {
-            openURL("https://pangolin.net/privacy")
-        }
         MenuItem(title: "Source (AGPL-3.0)") {
             openURL("https://github.com/t1nk333r/drivetek-connect-apple")
         }
@@ -1199,7 +1190,7 @@ struct MoreSubmenu: View {
         }
         .disabled(!checkForUpdatesViewModel.canCheckForUpdates)
         if !cliInstaller.isInstalled {
-            MenuItem(title: cliInstaller.isInstalling ? "Installing CLI…" : "Install Pangolin CLI…") {
+            MenuItem(title: cliInstaller.isInstalling ? "Installing CLI…" : "Install Drivetek Connect CLI…") {
                 installCLI()
             }
             .disabled(cliInstaller.isInstalling)

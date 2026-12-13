@@ -16,7 +16,7 @@ nonisolated enum LogSeverity: String, Comparable, Sendable {
     case warn = "WARN"
     case error = "ERROR"
 
-    /// Messages below this are only sent to the unified log, as on the other Pangolin clients,
+    /// Messages below this are only sent to the unified log, as on the desktop apps,
     /// whose default log level is info.
     static let minimumForFile: LogSeverity = .info
 

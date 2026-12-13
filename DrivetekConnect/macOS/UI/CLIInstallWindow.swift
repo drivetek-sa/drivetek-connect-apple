@@ -2,11 +2,11 @@ import AppKit
 import SwiftUI
 
 #if os(macOS)
-/// Confirms the Pangolin CLI install, then shows its progress and result in
+/// Confirms the Drivetek Connect CLI install, then shows its progress and result in
 /// the same window, like the Windows and Linux apps.
 struct CLIInstallWindow: View {
     static let windowID = "install-cli"
-    static let windowTitle = "Install Pangolin CLI"
+    static let windowTitle = "Install Drivetek Connect CLI"
 
     @ObservedObject var installer: CLIInstaller
     @Environment(\.dismiss) private var dismiss
@@ -40,9 +40,9 @@ struct CLIInstallWindow: View {
 
     private var title: String {
         switch installer.phase {
-        case .confirm: return "Install the Pangolin CLI?"
-        case .installing: return "Installing Pangolin CLI…"
-        case .done: return "Pangolin CLI installed"
+        case .confirm: return "Install the Drivetek Connect CLI?"
+        case .installing: return "Installing the Drivetek Connect CLI…"
+        case .done: return "Drivetek Connect CLI installed"
         case .error: return "The CLI couldn’t be installed"
         }
     }
@@ -52,8 +52,8 @@ struct CLIInstallWindow: View {
         switch installer.phase {
         case .confirm:
             message(
-                Text("This downloads and installs the latest Pangolin CLI. The CLI lets you manage your connection with the ")
-                    + Text("pangolin").font(.system(.body, design: .monospaced))
+                Text("This downloads and installs the latest Drivetek Connect CLI. The CLI lets you manage your connection with the ")
+                    + Text(CLIInstaller.binaryName).font(.system(.body, design: .monospaced))
                     + Text(" command in a terminal."))
         case .installing:
             VStack(alignment: .leading, spacing: 6) {
@@ -66,7 +66,7 @@ struct CLIInstallWindow: View {
         case .done:
             message(
                 Text("The CLI was installed to \(CLIInstaller.installDirectory). Open a new terminal to use the ")
-                    + Text("pangolin").font(.system(.body, design: .monospaced))
+                    + Text(CLIInstaller.binaryName).font(.system(.body, design: .monospaced))
                     + Text(" command."))
         case .error(let error):
             message(Text(error.isEmpty ? "An unknown error occurred." : error))

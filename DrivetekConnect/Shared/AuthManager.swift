@@ -148,14 +148,14 @@ class AuthManager: ObservableObject {
                 #if os(iOS)
                     let applicationName: String
                     if UIDevice.current.userInterfaceIdiom == .pad {
-                        applicationName = "Pangolin iPadOS Client"
+                        applicationName = "Drivetek Connect iPadOS Client"
                     } else {
-                        applicationName = "Pangolin iOS Client"
+                        applicationName = "Drivetek Connect iOS Client"
                     }
                 #elseif os(macOS)
-                    let applicationName = "Pangolin macOS Client"
+                    let applicationName = "Drivetek Connect macOS Client"
                 #else
-                    let applicationName = "Pangolin Client"
+                    let applicationName = "Drivetek Connect Client"
                 #endif
 
                 let startResponse = try await loginApiClient.startDeviceAuth(
@@ -809,7 +809,7 @@ class AuthManager: ObservableObject {
                     await MainActor.run {
                         AlertManager.shared.showErrorDialog(
                             NSError(
-                                domain: "Pangolin", code: -1,
+                                domain: "DrivetekConnect", code: -1,
                                 userInfo: [
                                     NSLocalizedDescriptionKey: "Failed to save OLM credentials"
                                 ])

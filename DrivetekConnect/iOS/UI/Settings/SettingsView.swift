@@ -47,8 +47,6 @@ struct ConnectionSettingsView: View {
         String(configManager.getTunnelMTU())
     }
 
-    private static let docsConfigureClientURL = URL(string: "https://docs.pangolin.net/manage/clients/configure-client")!
-
     var body: some View {
         Form {
             OrgSettingsModeSection(configManager: configManager)
@@ -64,7 +62,7 @@ struct ConnectionSettingsView: View {
                         Text("Enable Aliases (DNS Override)")
                             .font(.body)
                             .managedLock(serverSettings?.overrideDns != nil)
-                        Text("When enabled, the client uses custom DNS servers to resolve internal resources and aliases. This overrides your system's default DNS settings. Queries that cannot be resolved as a Pangolin resource will be forwarded to your configured Upstream DNS Server.")
+                        Text("When enabled, the client uses custom DNS servers to resolve internal resources and aliases. This overrides your system's default DNS settings. Queries that cannot be resolved as a resource will be forwarded to your configured Upstream DNS Server.")
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }
@@ -82,7 +80,7 @@ struct ConnectionSettingsView: View {
                         Text("DNS Over Tunnel")
                             .font(.body)
                             .managedLock(serverSettings?.tunnelDns != nil)
-                        Text("When enabled, DNS queries are routed through the tunnel for remote resolution. To ensure queries are tunneled correctly, you must define the DNS server as a Pangolin resource and enter its address as an Upstream DNS Server.")
+                        Text("When enabled, DNS queries are routed through the tunnel for remote resolution. To ensure queries are tunneled correctly, you must define the DNS server as a resource and enter its address as an Upstream DNS Server.")
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }
@@ -174,18 +172,6 @@ struct ConnectionSettingsView: View {
                     }
                 }
                 .disabled(serverSettings?.mtu != nil)
-            }
-
-            Section(header: Text("Help")) {
-                Link(destination: Self.docsConfigureClientURL) {
-                    HStack {
-                        Text("See docs for more info on these settings")
-                        Spacer()
-                        Image(systemName: "arrow.up.forward")
-                            .foregroundColor(.secondary)
-                            .font(.caption)
-                    }
-                }
             }
         }
         .navigationTitle("Connection")

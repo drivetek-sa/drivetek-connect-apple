@@ -110,11 +110,11 @@ struct AccountsContentView: View {
                 .frame(width: 96, height: 96)
                 .accessibilityHidden(true)
 
-            Text("Log In to Pangolin")
+            Text("Log In to Drivetek Connect")
                 .font(.system(size: 22, weight: .semibold))
                 .padding(.top, 16)
 
-            Text("Connect to your organization's private resources by logging in to Drivetek or your own Pangolin server.")
+            Text("Connect to your organization's private resources by logging in to Drivetek or your own server.")
                 .font(.system(size: 13))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

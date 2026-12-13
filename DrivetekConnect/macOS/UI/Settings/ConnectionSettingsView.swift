@@ -60,8 +60,6 @@ struct ConnectionSettingsView: View {
         String(configManager.getTunnelMTU())
     }
 
-    private static let docsConfigureClientURL = URL(string: "https://docs.pangolin.net/manage/clients/configure-client")!
-    
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
@@ -74,7 +72,7 @@ struct ConnectionSettingsView: View {
                                 Text("Enable Aliases (DNS Override)")
                                     .font(.system(size: 13))
                                     .managedLock(serverSettings?.overrideDns != nil)
-                                Text("When enabled, the client uses custom DNS servers to resolve internal resources and aliases. This overrides your system's default DNS settings. Queries that cannot be resolved as a Pangolin resource will be forwarded to your configured Upstream DNS Server.")
+                                Text("When enabled, the client uses custom DNS servers to resolve internal resources and aliases. This overrides your system's default DNS settings. Queries that cannot be resolved as a resource will be forwarded to your configured Upstream DNS Server.")
                                     .font(.system(size: 11))
                                     .foregroundColor(.secondary)
                             }
@@ -98,7 +96,7 @@ struct ConnectionSettingsView: View {
                                 Text("DNS Over Tunnel")
                                     .font(.system(size: 13))
                                     .managedLock(serverSettings?.tunnelDns != nil)
-                                Text("When enabled, DNS queries are routed through the tunnel for remote resolution. To ensure queries are tunneled correctly, you must define the DNS server as a Pangolin resource and enter its address as an Upstream DNS Server.")
+                                Text("When enabled, DNS queries are routed through the tunnel for remote resolution. To ensure queries are tunneled correctly, you must define the DNS server as a resource and enter its address as an Upstream DNS Server.")
                                     .font(.system(size: 11))
                                     .foregroundColor(.secondary)
                             }
@@ -200,19 +198,6 @@ struct ConnectionSettingsView: View {
                                 .foregroundColor(.secondary)
                         }
                         .managedSettingHelp(serverSettings?.mtu != nil, orgName: orgName)
-                    }
-
-                    Section(header: Text("Help")) {
-                        Link(destination: Self.docsConfigureClientURL) {
-                            HStack {
-                                Text("See docs for more info on these settings")
-                                Spacer()
-                                Image(systemName: "arrow.up.forward")
-                                    .foregroundColor(.secondary)
-                                    .font(.caption)
-                            }
-                        }
-                        .foregroundColor(.accentColor)
                     }
                 }
                 .formStyle(.grouped)

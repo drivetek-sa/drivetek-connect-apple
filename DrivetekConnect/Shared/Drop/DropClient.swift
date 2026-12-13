@@ -1,10 +1,10 @@
 import CryptoKit
 import Foundation
 
-// Drop: a Taildrop stand-in over Pangolin. Pangolin connects clients to sites, never to each
-// other, so files wait on a small inbox server until the receiving device collects them: dufs
-// with one folder per device, published as the org's private resource named `drop`. The
-// protocol is pgdrop's (homelab repo, `pangolin/drop/`), so this app, the desktop app, the
+// Drop: a Taildrop stand-in. The server connects clients to sites, never to each other, so
+// files wait on a small inbox server until the receiving device collects them: dufs with one
+// folder per device, published as the org's private resource named `drop`. The protocol is
+// pgdrop's (in the homelab repository), so this app, the desktop app, the
 // `pgdrop` command and the phone shortcuts all interoperate:
 //
 // - send: PUT to a hidden `.name.part` in the receiver's folder, then MOVE it to a free name

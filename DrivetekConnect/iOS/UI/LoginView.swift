@@ -174,26 +174,6 @@ struct LoginView: View {
             }
             .buttonStyle(.plain)
 
-            // Terms and Privacy Policy
-            HStack(spacing: 4) {
-                Text("By continuing, you agree to our")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                Button("Terms of Service") {
-                    openBrowser(url: "https://pangolin.net/tos")
-                }
-                .font(.caption)
-                .buttonStyle(.plain)
-                Text("and")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                Button("Privacy Policy.") {
-                    openBrowser(url: "https://pangolin.net/privacy")
-                }
-                .font(.caption)
-                .buttonStyle(.plain)
-            }
-            .padding(.top, 8)
         }
     }
 

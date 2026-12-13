@@ -18,7 +18,7 @@ final class OnboardingStateManager: ObservableObject {
         self.userDefaults = userDefaults
     }
 
-    /// Whether the user has seen the initial "Welcome to Pangolin" screen.
+    /// Whether the user has seen the initial "Welcome to Drivetek Connect" screen.
     var hasSeenWelcome: Bool {
         get { userDefaults.bool(forKey: Keys.hasSeenWelcome) }
         set { userDefaults.set(newValue, forKey: Keys.hasSeenWelcome) }

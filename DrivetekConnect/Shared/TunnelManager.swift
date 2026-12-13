@@ -463,7 +463,7 @@ class TunnelManager: NSObject, ObservableObject {
 
     // MARK: - VPN Profile / Extension Helpers
 
-    /// Checks whether a NETunnelProviderManager for the Pangolin packet tunnel
+    /// Checks whether a NETunnelProviderManager for this app's packet tunnel
     /// extension already exists in the user's VPN configurations.
     func isVPNProfileInstalled() async -> Bool {
         await hasRegisteredExtension()
@@ -1078,7 +1078,7 @@ class TunnelManager: NSObject, ObservableObject {
     }
 
     /// The exit node the org connects with: one the server locks always wins; next the user's
-    /// own selection, then the org's section of pangolin.json, and last the server's default.
+    /// own selection, then the org's section of drivetek-connect.json, and last the server's default.
     private static func savedExitNode(
         configManager: ConfigManager, accountManager: AccountManager, orgId: String?
     ) -> Int? {

@@ -62,7 +62,7 @@ struct Config: Codable {
     }
 }
 
-/// The `orgs` section of pangolin.json: the settings of `Config` that can be set per org, plus
+/// The `orgs` section of drivetek-connect.json: the settings of `Config` that can be set per org, plus
 /// `exitNodeResourceId`. An exit node only means something within one org, so it has no global
 /// equivalent.
 struct OrgConfig: Codable {
@@ -438,7 +438,7 @@ struct SocketStatusResponse: Codable, Equatable {
     let blockPage: BlockPageStatus?
 }
 
-/// Whether browsers opening a blocked domain see Pangolin's block page. Over HTTPS that needs
+/// Whether browsers opening a blocked domain see the server's block page. Over HTTPS that needs
 /// the system to trust this device's block page certificate authority, which the macOS app
 /// installs with the user's approval (see BlockPageTrustManager).
 struct BlockPageStatus: Codable, Equatable {
@@ -491,7 +491,7 @@ struct SiteStatusItem: Identifiable, Equatable {
             items.append(
                 SiteStatusItem(
                     id: "exit-node",
-                    name: "Pangolin Server",
+                    name: "Server",
                     connected: exitNode.connected,
                     endpoint: exitNode.endpoint,
                     lastSeen: exitNode.lastSeen,
@@ -703,12 +703,13 @@ struct LauncherResource: Codable, Equatable, Identifiable {
     var isPrivate: Bool { resourceType == "site" }
 
     /// The command that opens an SSH session to this resource, as the web launcher shows it:
-    /// `pangolin ssh [user@]<alias or identifier>`. Nil unless it's an SSH resource.
+    /// `drivetek-connect ssh [user@]<alias or identifier>` (the Drivetek Connect CLI). Nil unless
+    /// it's an SSH resource.
     var sshCommand: String? {
         guard mode == "ssh" else { return nil }
         let alias = alias?.trimmingCharacters(in: .whitespacesAndNewlines)
         let target = (alias?.isEmpty == false ? alias : nil) ?? niceId
-        return "pangolin ssh " + (pamMode == "push" ? target : "user@\(target)")
+        return "drivetek-connect ssh " + (pamMode == "push" ? target : "user@\(target)")
     }
 
     /// Exit nodes route all traffic, so they have no address of their own.

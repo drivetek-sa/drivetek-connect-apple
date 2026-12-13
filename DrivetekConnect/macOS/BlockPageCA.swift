@@ -15,7 +15,8 @@ import Security
 /// The certificate matches the one olm makes (blockpage/ca.go in olm): P-256, valid twenty
 /// years, CA with a path length of zero, and limited to TLS server certificates.
 enum BlockPageCA {
-    /// Must match caCommonName and caOrganization in olm, which uses them to find its CAs.
+    /// Must match caCommonName and caOrganization in olm (blockpage/ca.go), which uses them to
+    /// find its CAs, so they keep olm's names.
     static let commonName = "Pangolin Block Page CA"
     static let organization = "Pangolin"
 
@@ -35,7 +36,7 @@ enum BlockPageCA {
 
     // MARK: - State
 
-    /// Whether this Mac trusts a Pangolin block page CA that olm will keep using for a while.
+    /// Whether this Mac trusts an olm block page CA that olm will keep using for a while.
     /// Checks the admin trust settings, where both this setup and olm's own prompt put it.
     static func isInstalled(now: Date = Date()) -> Bool {
         trustedCertificates().contains { cert in
@@ -46,7 +47,7 @@ enum BlockPageCA {
         }
     }
 
-    /// Pangolin block page CAs that have admin trust settings, whatever those settings are.
+    /// olm block page CAs that have admin trust settings, whatever those settings are.
     private static func trustedCertificates() -> [SecCertificate] {
         var certificates: CFArray?
         guard SecTrustSettingsCopyCertificates(.admin, &certificates) == errSecSuccess,
@@ -78,7 +79,7 @@ enum BlockPageCA {
         let certPEM = pem("CERTIFICATE", generated.certificateDER)
 
         let staging = FileManager.default.temporaryDirectory
-            .appendingPathComponent("pangolin-blockpage-\(UUID().uuidString)")
+            .appendingPathComponent("drivetek-connect-blockpage-\(UUID().uuidString)")
         try FileManager.default.createDirectory(
             at: staging, withIntermediateDirectories: false,
             attributes: [.posixPermissions: 0o700])
@@ -94,13 +95,13 @@ enum BlockPageCA {
                 atPath: certURL.path, contents: Data(certPEM.utf8),
                 attributes: [.posixPermissions: 0o644])
         else {
-            throw BlockPageCAError.message("Pangolin could not write the certificate.")
+            throw BlockPageCAError.message("Drivetek Connect could not write the certificate.")
         }
 
         do {
             try AdministratorShell.run(
                 installCommand(cert: certURL.path, key: keyURL.path),
-                prompt: "Pangolin wants to add a certificate.")
+                prompt: "Drivetek Connect wants to add a certificate.")
         } catch AdministratorShell.Failure.canceled {
             throw BlockPageTrustError.canceled
         } catch AdministratorShell.Failure.failed(let message) {
@@ -112,7 +113,7 @@ enum BlockPageCA {
         userOptedOut = false
     }
 
-    /// Removes the trust from every Pangolin block page CA on this Mac, for Settings when olm
+    /// Removes the trust from every olm block page CA on this Mac, for Settings when olm
     /// is not running to say which CA it uses. Like olm's own Remove, this leaves the
     /// certificates in the System keychain. macOS asks for an administrator's password.
     static func removeTrust() async throws {
@@ -126,7 +127,7 @@ enum BlockPageCA {
     }
 
     /// Writes the CA where olm reads it and puts the certificate in the System keychain,
-    /// replacing any earlier Pangolin block page CA there. Runs as root. Each file is swapped
+    /// replacing any earlier olm block page CA there. Runs as root. Each file is swapped
     /// in whole with a rename, so olm never reads a partly written one.
     private static func installCommand(cert: String, key: String) -> String {
         let q = AdministratorShell.quote
@@ -170,7 +171,7 @@ enum BlockPageCA {
 
         var serial = [UInt8](repeating: 0, count: 16)
         guard SecRandomCopyBytes(kSecRandomDefault, serial.count, &serial) == errSecSuccess else {
-            throw BlockPageCAError.message("Pangolin could not create the certificate.")
+            throw BlockPageCAError.message("Drivetek Connect could not create the certificate.")
         }
         serial[0] = (serial[0] & 0x7f) | 0x01
 
@@ -201,7 +202,7 @@ enum BlockPageCA {
         let signature = try key.signature(for: tbs).derRepresentation
         let der = DER.sequence(tbs, signatureAlgorithm, DER.bitString(signature))
         guard let certificate = SecCertificateCreateWithData(nil, der as CFData) else {
-            throw BlockPageCAError.message("Pangolin created a certificate it could not read.")
+            throw BlockPageCAError.message("Drivetek Connect created a certificate it could not read.")
         }
         return Generated(certificate: certificate, certificateDER: der, keyPEM: key.pemRepresentation)
     }
