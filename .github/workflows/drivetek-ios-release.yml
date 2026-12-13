@@ -1,22 +1,26 @@
-# Builds the Drivetek Connect iOS app as an ad-hoc signed IPA.
+# Builds the Drivetek Connect iOS app as a development-signed IPA for team
+# 8747CCQ38T, to install on the owner's iPhone with Xcode's devicectl
+# (scripts/terra-install-ipa.sh on terra).
 #
 # Tag dtc-ios-X.Y on the drivetek branch, or run it by hand with an existing
-# tag (a dry run builds the branch it runs from). X.Y is the Drivetek Connect version all the Drivetek apps share and
-# release together; the upstream iOS release the branch is rebased on is the
-# project's DRIVETEK_UPSTREAM_VERSION and shows beside it ("1.0 - 0.15.1").
-#
-# Ad-hoc signing: the IPA installs only on the iPhones registered on team
-# 8747CCQ38T when the build ran (Venus), as a direct install such as Feather's.
-# There is no App Store Connect app or TestFlight. A phone registered later
-# needs a new build.
+# tag (a dry run builds the branch it runs from). X.Y is the Drivetek Connect
+# version all the Drivetek apps share and release together; the upstream iOS
+# release the branch is rebased on is the project's DRIVETEK_UPSTREAM_VERSION
+# and shows beside it ("1.0 - 0.15.1").
 #
 # Signing is Xcode's automatic signing with the App Store Connect API key in
-# APPSTORE_API_KEY_P8_B64 (the one the macOS release notarizes with), so no
-# certificate or profile is stored here. On a fresh runner that needs a key
-# with the Admin role: Xcode makes the profiles, signs the archive with a
-# development certificate it creates through the API (this job revokes it
-# again at the end) and the IPA with the team's cloud-managed distribution
-# certificate. scripts/drivetek-asc.py checks the key before anything is built.
+# APPSTORE_API_KEY_P8_B64 (the one the macOS release notarizes with), as on a
+# Mac signed in to the team: Xcode creates a development certificate and the
+# development profiles through the API, and the IPA installs only on the
+# iPhones registered on the team when it was built (Venus). No certificate is
+# stored here, and there is no App Store Connect app, TestFlight or
+# distribution certificate.
+#
+# A development certificate's apps stop launching once it is revoked, so the
+# certificate of the latest published build stays; publishing a new build
+# revokes the earlier builds' ones, and a dry run or a failed run revokes its
+# own (scripts/drivetek-asc.py, which also checks the key before anything is
+# built).
 #
 # Output: Drivetek_Connect-X.Y.ipa on the GitHub release for the tag. A manual
 # dry run keeps it as an artifact of the run instead and publishes nothing.
@@ -173,11 +177,11 @@ jobs:
             "($(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist"))"
           echo "DISPLAY_VERSION=$VERSION - $upstream" >> "$GITHUB_ENV"
 
-      - name: Export the ad-hoc IPA
+      - name: Export the development IPA
         run: |
           set -euo pipefail
           plist="$RUNNER_TEMP/ExportOptions.plist"
-          /usr/libexec/PlistBuddy -c "Add :method string release-testing" \
+          /usr/libexec/PlistBuddy -c "Add :method string debugging" \
             -c "Add :teamID string $TEAM_ID" \
             -c "Add :signingStyle string automatic" \
             -c "Add :thinning string <none>" \
@@ -189,10 +193,7 @@ jobs:
             -allowProvisioningUpdates \
             -authenticationKeyPath "$ASC_KEY_PATH" \
             -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 | tee "$RUNNER_TEMP/export.log"; then
-            if grep -q "Cloud signing permission error" "$RUNNER_TEMP/export.log"; then
-              echo "::error::Apple refused cloud signing: the App Store Connect API key needs the Admin role. Make a Team Key with the Admin role (Users and Access → Integrations → Team Keys) and put it in APPSTORE_API_KEY_P8_B64 and APPSTORE_API_KEY_ID."
-            fi
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"; then
             exit 1
           fi
           ipas=("$RUNNER_TEMP"/export/*.ipa)
@@ -229,7 +230,7 @@ jobs:
           devices=$(/usr/libexec/PlistBuddy -c 'Print :ProvisionedDevices' "$check/profile.plist" | grep -c -E '^\s+[0-9A-Fa-f-]{20,}$' || true)
           echo "Profile: $(/usr/libexec/PlistBuddy -c 'Print :Name' "$check/profile.plist"), $devices device(s)"
           {
-            echo "### Drivetek Connect $DISPLAY_VERSION ($BUILD_NUMBER), ad-hoc"
+            echo "### Drivetek Connect $DISPLAY_VERSION ($BUILD_NUMBER), development-signed"
             echo "Installs on the $devices iPhone(s) registered on team $TEAM_ID."
           } >> "$GITHUB_STEP_SUMMARY"
           echo "DEVICES=$devices" >> "$GITHUB_ENV"
@@ -254,14 +255,21 @@ jobs:
           else
             gh release create "$TAG" "dist/$IPA_NAME" --verify-tag \
               --title "$APP_NAME $DISPLAY_VERSION for iOS" \
-              --notes "Drivetek Connect $DISPLAY_VERSION for iOS (build $BUILD_NUMBER), ad-hoc signed for team $TEAM_ID: it installs only on the $DEVICES iPhone(s) registered when it was built, as a direct install. Source (AGPL-3.0): https://github.com/$GITHUB_REPOSITORY, a rebrand of the Pangolin client."
+              --notes "Drivetek Connect $DISPLAY_VERSION for iOS (build $BUILD_NUMBER), development-signed for team $TEAM_ID: it installs only on the $DEVICES iPhone(s) registered when it was built, with Xcode's devicectl (scripts/terra-install-ipa.sh). Source (AGPL-3.0): https://github.com/$GITHUB_REPOSITORY, a rebrand of the Pangolin client."
           fi
 
+      - name: Revoke the earlier builds' development certificates
+        # This build's certificate now signs the newest release; the earlier
+        # ones only sign builds it replaces.
+        if: success() && env.DRY_RUN != 'true'
+        run: python3 scripts/drivetek-asc.py revoke-dev-certs --old "$RUNNER_TEMP/dev-certs-before.txt" || true
+
       - name: Revoke the development certificate this run created
-        if: always() && env.ASC_KEY_PATH != ''
+        # Nothing was published with it.
+        if: (failure() || cancelled() || env.DRY_RUN == 'true') && env.ASC_KEY_PATH != ''
         run: |
           if [ -f "$RUNNER_TEMP/dev-certs-before.txt" ]; then
-            python3 scripts/drivetek-asc.py revoke-new-dev-certs "$RUNNER_TEMP/dev-certs-before.txt" || true
+            python3 scripts/drivetek-asc.py revoke-dev-certs --new "$RUNNER_TEMP/dev-certs-before.txt" || true
           fi
 
       - name: Remove the key

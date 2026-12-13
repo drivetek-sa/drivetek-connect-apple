@@ -5,15 +5,22 @@ Standard library only; it signs the API token with the openssl command.
 
   drivetek-asc.py check-key
       Fails, saying what to do, unless the key may manage certificates and
-      profiles, which automatic signing on a fresh runner needs. Passing is
-      not proof of the Admin role, which cloud signing of the IPA also needs;
-      lower roles fail at the export with "Cloud signing permission error".
+      profiles, which automatic signing on a fresh runner needs.
   drivetek-asc.py dev-certs > before.txt
       Lists the IDs of the team's development certificates.
-  drivetek-asc.py revoke-new-dev-certs before.txt
+  drivetek-asc.py revoke-dev-certs --new before.txt
       Revokes the development certificates Xcode created through the API
-      since before.txt was written; distribution certificates are never
-      touched.
+      ("Created via API") since before.txt was written: this run's, after a
+      dry run or a failure.
+  drivetek-asc.py revoke-dev-certs --old before.txt
+      Revokes those that already existed: the previous builds', once this
+      run has published a build signed with its own. A revoked certificate
+      stops the apps it signed from launching, so the latest published build's
+      stays.
+
+Only development certificates named "Created via API" are ever revoked; the
+ones Xcode on a Mac makes for a person, and every distribution certificate,
+are left alone.
 
 Env: ASC_KEY_PATH (the .p8), ASC_KEY_ID, ASC_ISSUER_ID.
 """
@@ -112,11 +119,11 @@ def check_key(_args):
     except ApiError as e:
         if e.status in (401, 403):
             fail("The App Store Connect API key may not manage certificates and profiles, which "
-                 "automatic signing on a fresh runner needs. Make a key with the Admin role (Users and "
-                 "Access → Integrations → Team Keys) and put it in APPSTORE_API_KEY_P8_B64 and "
-                 "APPSTORE_API_KEY_ID. Apple's answer: " + str(e))
+                 "automatic signing on a fresh runner needs. Make a Team Key with the App Manager "
+                 "or Admin role (Users and Access → Integrations → Team Keys) and put it in "
+                 "APPSTORE_API_KEY_P8_B64 and APPSTORE_API_KEY_ID. Apple's answer: " + str(e))
         raise
-    print("The key may manage certificates and profiles (the IPA's cloud signing needs the Admin role too).")
+    print("The key may manage certificates and profiles.")
 
 
 def dev_certs():
@@ -141,9 +148,10 @@ def cmd_revoke(args):
     for c in dev_certs():
         attrs = c["attributes"]
         names = f"{attrs.get('name') or ''} {attrs.get('displayName') or ''}"
-        if c["id"] in before or CREATED_VIA_API not in names:
+        if CREATED_VIA_API not in names or (c["id"] in before) != args.old:
             continue
-        print(f"Revoking {attrs.get('name')} ({c['id']}), created by this run")
+        why = "an earlier build's" if args.old else "created by this run"
+        print(f"Revoking {attrs.get('name')} ({c['id']}), {why}")
         call("DELETE", f"/v1/certificates/{c['id']}")
 
 
@@ -154,7 +162,10 @@ def main():
     p.set_defaults(func=check_key)
     p = sub.add_parser("dev-certs")
     p.set_defaults(func=cmd_dev_certs)
-    p = sub.add_parser("revoke-new-dev-certs")
+    p = sub.add_parser("revoke-dev-certs")
+    which = p.add_mutually_exclusive_group(required=True)
+    which.add_argument("--new", dest="old", action="store_false")
+    which.add_argument("--old", dest="old", action="store_true")
     p.add_argument("before")
     p.set_defaults(func=cmd_revoke)
     args = parser.parse_args()
