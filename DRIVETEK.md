@@ -119,9 +119,10 @@ It signs with Xcode's automatic signing and the App Store Connect API key in
 `APPSTORE_API_KEY_P8_B64` (the macOS release's), so nothing else is stored. On
 a fresh runner Xcode creates a development certificate and the profiles through
 the API and signs the IPA with the team's cloud-managed distribution
-certificate, which needs a key with the **Admin** role;
-`scripts/drivetek-asc.py check-key` stops the run first, saying so, when the key
-lacks it. At the end the run revokes the development certificate it created
+certificate, which needs a key with the **Admin** role (a lower one gets
+through the archive and fails the export with "Cloud signing permission error";
+the run then says so). `scripts/drivetek-asc.py check-key` stops the run first
+when the key cannot manage certificates at all. At the end the run revokes the development certificate it created
 (`revoke-new-dev-certs`: only development certificates named "Created via API"
 that appeared during the run).
 

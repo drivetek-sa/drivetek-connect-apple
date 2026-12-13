@@ -182,14 +182,19 @@ jobs:
             -c "Add :signingStyle string automatic" \
             -c "Add :thinning string <none>" \
             "$plist"
-          xcodebuild -exportArchive \
+          if ! xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/PangoliniOS.xcarchive" \
             -exportPath "$RUNNER_TEMP/export" \
             -exportOptionsPlist "$plist" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$ASC_KEY_PATH" \
             -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 | tee "$RUNNER_TEMP/export.log"; then
+            if grep -q "Cloud signing permission error" "$RUNNER_TEMP/export.log"; then
+              echo "::error::Apple refused cloud signing: the App Store Connect API key needs the Admin role. Make a Team Key with the Admin role (Users and Access → Integrations → Team Keys) and put it in APPSTORE_API_KEY_P8_B64 and APPSTORE_API_KEY_ID."
+            fi
+            exit 1
+          fi
           ipas=("$RUNNER_TEMP"/export/*.ipa)
           mkdir -p dist
           mv "${ipas[0]}" "dist/$IPA_NAME"

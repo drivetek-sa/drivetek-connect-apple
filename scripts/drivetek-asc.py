@@ -5,7 +5,9 @@ Standard library only; it signs the API token with the openssl command.
 
   drivetek-asc.py check-key
       Fails, saying what to do, unless the key may manage certificates and
-      profiles, which automatic signing on a fresh runner needs (Admin role).
+      profiles, which automatic signing on a fresh runner needs. Passing is
+      not proof of the Admin role, which cloud signing of the IPA also needs;
+      lower roles fail at the export with "Cloud signing permission error".
   drivetek-asc.py dev-certs > before.txt
       Lists the IDs of the team's development certificates.
   drivetek-asc.py revoke-new-dev-certs before.txt
@@ -114,7 +116,7 @@ def check_key(_args):
                  "Access → Integrations → Team Keys) and put it in APPSTORE_API_KEY_P8_B64 and "
                  "APPSTORE_API_KEY_ID. Apple's answer: " + str(e))
         raise
-    print("The key may manage certificates and profiles.")
+    print("The key may manage certificates and profiles (the IPA's cloud signing needs the Admin role too).")
 
 
 def dev_certs():
