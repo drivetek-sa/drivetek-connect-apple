@@ -13,6 +13,7 @@
 		90D1973A2EC96BEC00912E68 /* NetworkExtension.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 90D1911A2EC9248100912E68 /* NetworkExtension.framework */; };
 		90D197442EC96BEC00912E68 /* sa.drivetek.connect.PacketTunnel.systemextension in Embed System Extensions */ = {isa = PBXBuildFile; fileRef = 90D197392EC96BEC00912E68 /* sa.drivetek.connect.PacketTunnel.systemextension */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		90LA01012F1000010097F387 /* PangolinLiveActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 90LA01002F1000010097F387 /* PangolinLiveActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		90SE01012F1000030097F387 /* PangolinShareiOS.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 90SE01002F1000030097F387 /* PangolinShareiOS.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -65,6 +66,13 @@
 			remoteGlobalIDString = 90LA01042F1000010097F387;
 			remoteInfo = PangolinLiveActivity;
 		};
+		90SE01022F1000030097F387 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 90BC22AC2EBC6C1D0072B44A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 90SE01042F1000030097F387;
+			remoteInfo = PangolinShareiOS;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -76,6 +84,7 @@
 			files = (
 				907A6C862F05AE620097F387 /* PacketTunneliOS.appex in Embed Foundation Extensions */,
 				90LA01012F1000010097F387 /* PangolinLiveActivity.appex in Embed Foundation Extensions */,
+				90SE01012F1000030097F387 /* PangolinShareiOS.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -111,6 +120,7 @@
 		90D1911A2EC9248100912E68 /* NetworkExtension.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = NetworkExtension.framework; path = System/Library/Frameworks/NetworkExtension.framework; sourceTree = SDKROOT; };
 		90D197392EC96BEC00912E68 /* sa.drivetek.connect.PacketTunnel.systemextension */ = {isa = PBXFileReference; explicitFileType = "wrapper.system-extension"; includeInIndex = 0; path = sa.drivetek.connect.PacketTunnel.systemextension; sourceTree = BUILT_PRODUCTS_DIR; };
 		90LA01002F1000010097F387 /* PangolinLiveActivity.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PangolinLiveActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		90SE01002F1000030097F387 /* PangolinShareiOS.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PangolinShareiOS.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -170,6 +180,7 @@
 				Shared/DeviceInfo.swift,
 				Shared/Drop/DropClient.swift,
 				Shared/Drop/DropModel.swift,
+				Shared/Drop/DropShareStore.swift,
 				Shared/FingerprintManager.swift,
 				Shared/IPAddressValidator.swift,
 				Shared/KeychainHelper.swift,
@@ -246,6 +257,21 @@
 			);
 			target = 90D197382EC96BEC00912E68 /* PacketTunnel */;
 		};
+		90SE010C2F1000030097F387 /* Exceptions for "PangolinShareiOS" folder in "PangolinShareiOS" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 90SE01042F1000030097F387 /* PangolinShareiOS */;
+		};
+		90SE010D2F1000030097F387 /* Exceptions for "Pangolin" folder in "PangolinShareiOS" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Shared/Drop/DropClient.swift,
+				Shared/Drop/DropShareStore.swift,
+			);
+			target = 90SE01042F1000030097F387 /* PangolinShareiOS */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet section */
@@ -269,6 +295,7 @@
 				907A6C6C2F05ADBB0097F387 /* Exceptions for "Pangolin" folder in "PangoliniOS" target */,
 				90PT010E2F1000020097F387 /* Exceptions for "Pangolin" folder in "PacketTunneliOS" target */,
 				90LA010D2F1000010097F387 /* Exceptions for "Pangolin" folder in "PangolinLiveActivity" target */,
+				90SE010D2F1000030097F387 /* Exceptions for "Pangolin" folder in "PangolinShareiOS" target */,
 			);
 			path = Pangolin;
 			sourceTree = "<group>";
@@ -289,6 +316,14 @@
 				90LA010C2F1000010097F387 /* Exceptions for "PangolinLiveActivity" folder in "PangolinLiveActivity" target */,
 			);
 			path = PangolinLiveActivity;
+			sourceTree = "<group>";
+		};
+		90SE010B2F1000030097F387 /* PangolinShareiOS */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				90SE010C2F1000030097F387 /* Exceptions for "PangolinShareiOS" folder in "PangolinShareiOS" target */,
+			);
+			path = PangolinShareiOS;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -332,6 +367,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		90SE01062F1000030097F387 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -341,6 +383,7 @@
 				90BC22B62EBC6C1D0072B44A /* Pangolin */,
 				90D1973B2EC96BEC00912E68 /* PacketTunnel */,
 				90LA010B2F1000010097F387 /* PangolinLiveActivity */,
+				90SE010B2F1000030097F387 /* PangolinShareiOS */,
 				90D191192EC9248100912E68 /* Frameworks */,
 				90BC22B52EBC6C1D0072B44A /* Products */,
 			);
@@ -354,6 +397,7 @@
 				907A6C5E2F05ACAF0097F387 /* PangoliniOS.app */,
 				907A6C7C2F05AE620097F387 /* PacketTunneliOS.appex */,
 				90LA01002F1000010097F387 /* PangolinLiveActivity.appex */,
+				90SE01002F1000030097F387 /* PangolinShareiOS.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -384,6 +428,7 @@
 			dependencies = (
 				907A6C842F05AE620097F387 /* PBXTargetDependency */,
 				90LA01032F1000010097F387 /* PBXTargetDependency */,
+				90SE01032F1000030097F387 /* PBXTargetDependency */,
 			);
 			name = PangoliniOS;
 			packageProductDependencies = (
@@ -485,6 +530,28 @@
 			productReference = 90LA01002F1000010097F387 /* PangolinLiveActivity.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		90SE01042F1000030097F387 /* PangolinShareiOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 90SE01082F1000030097F387 /* Build configuration list for PBXNativeTarget "PangolinShareiOS" */;
+			buildPhases = (
+				90SE01052F1000030097F387 /* Sources */,
+				90SE01062F1000030097F387 /* Frameworks */,
+				90SE01072F1000030097F387 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				90SE010B2F1000030097F387 /* PangolinShareiOS */,
+			);
+			name = PangolinShareiOS;
+			packageProductDependencies = (
+			);
+			productName = PangolinShareiOS;
+			productReference = 90SE01002F1000030097F387 /* PangolinShareiOS.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -510,6 +577,9 @@
 					90LA01042F1000010097F387 = {
 						CreatedOnToolsVersion = 26.2;
 					};
+					90SE01042F1000030097F387 = {
+						CreatedOnToolsVersion = 27.2;
+					};
 				};
 			};
 			buildConfigurationList = 90BC22AF2EBC6C1D0072B44A /* Build configuration list for PBXProject "Pangolin" */;
@@ -534,6 +604,7 @@
 				907A6C5D2F05ACAF0097F387 /* PangoliniOS */,
 				907A6C7B2F05AE620097F387 /* PacketTunneliOS */,
 				90LA01042F1000010097F387 /* PangolinLiveActivity */,
+				90SE01042F1000030097F387 /* PangolinShareiOS */,
 			);
 		};
 /* End PBXProject section */
@@ -568,6 +639,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		90LA01072F1000010097F387 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		90SE01072F1000030097F387 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -612,6 +690,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		90SE01052F1000030097F387 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -649,6 +734,11 @@
 			isa = PBXTargetDependency;
 			target = 90LA01042F1000010097F387 /* PangolinLiveActivity */;
 			targetProxy = 90LA01022F1000010097F387 /* PBXContainerItemProxy */;
+		};
+		90SE01032F1000030097F387 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 90SE01042F1000030097F387 /* PangolinShareiOS */;
+			targetProxy = 90SE01022F1000030097F387 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1294,6 +1384,81 @@
 			};
 			name = Release;
 		};
+		90SE01092F1000030097F387 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = PangolinShareiOS/PangolinShareiOS.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1020000;
+				DEVELOPMENT_TEAM = 8747CCQ38T;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = PangolinShareiOS/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Drivetek Connect";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				DRIVETEK_UPSTREAM_VERSION = 0.15.1;
+				MARKETING_VERSION = 1.2;
+				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.PangoliniOS.Share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		90SE010A2F1000030097F387 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = PangolinShareiOS/PangolinShareiOS.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1020000;
+				DEVELOPMENT_TEAM = 8747CCQ38T;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = PangolinShareiOS/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Drivetek Connect";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				DRIVETEK_UPSTREAM_VERSION = 0.15.1;
+				MARKETING_VERSION = 1.2;
+				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.PangoliniOS.Share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1347,6 +1512,15 @@
 			buildConfigurations = (
 				90LA01092F1000010097F387 /* Debug */,
 				90LA010A2F1000010097F387 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		90SE01082F1000030097F387 /* Build configuration list for PBXNativeTarget "PangolinShareiOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				90SE01092F1000030097F387 /* Debug */,
+				90SE010A2F1000030097F387 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

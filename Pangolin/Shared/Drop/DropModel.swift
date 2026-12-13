@@ -30,6 +30,32 @@ nonisolated struct DropInbox: Hashable, Identifiable, Sendable {
     var id: String { name }
 }
 
+extension DropRules {
+    /// The server's address from the org's private resource named `drop`, or nil.
+    /// Mirrors the desktop app: a web link, else (older servers) an HTTP resource's domain.
+    /// Here rather than in DropClient.swift, which the share extension compiles without the
+    /// app's models.
+    @MainActor
+    static func base(from resource: LauncherResource) -> String? {
+        guard resource.isPrivate, resource.enabled,
+            resource.name.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare(resourceName)
+                == .orderedSame
+        else { return nil }
+        var raw = resource.accessUrl ?? ""
+        if raw.isEmpty, resource.mode == "http" {
+            let host = resource.accessCopyValue.trimmingCharacters(in: .whitespaces)
+            if !host.isEmpty, !host.contains("/"), !host.contains(" ") { raw = "https://" + host }
+        }
+        guard let url = URLComponents(string: raw), let scheme = url.scheme?.lowercased(),
+            scheme == "http" || scheme == "https", let host = url.host, !host.isEmpty
+        else { return nil }
+        let port = url.port.map { ":\($0)" } ?? ""
+        var path = url.percentEncodedPath
+        while path.hasSuffix("/") { path.removeLast() }
+        return "\(scheme)://\(host)\(port)\(path)"
+    }
+}
+
 enum DropPreferences {
     static let enabledKey = "dropEnabled"
     static let inboxKey = "dropInbox"
@@ -60,6 +86,7 @@ final class DropModel: ObservableObject {
         didSet {
             guard isEnabled != oldValue else { return }
             UserDefaults.standard.set(isEnabled, forKey: DropPreferences.enabledKey)
+            publishShare()
             kick()
         }
     }
@@ -69,6 +96,7 @@ final class DropModel: ObservableObject {
             guard inboxSetting != oldValue else { return }
             UserDefaults.standard.set(inboxSetting, forKey: DropPreferences.inboxKey)
             madeInbox = nil
+            publishShare()
             kick()
         }
     }
@@ -261,6 +289,7 @@ final class DropModel: ObservableObject {
             lastError = nil
             hasLookedUp = false
             discoveredAt = .distantPast
+            publishShare()
         }
         guard isEnabled, let scope, tunnelConnected else { return }
 
@@ -304,6 +333,7 @@ final class DropModel: ObservableObject {
                 madeInbox = nil
                 inboxesAt = .distantPast
             }
+            publishShare()
         } catch {
             // Try again soon rather than after the usual wait.
             discoveredAt = Date().addingTimeInterval(-Self.retryMissingAfter + 30)
@@ -319,7 +349,23 @@ final class DropModel: ObservableObject {
             list.append(DropInbox(name: name, waiting: waiting))
         }
         inboxesAt = Date()
-        if client === self.client { inboxes = list }
+        if client === self.client {
+            inboxes = list
+            publishShare()
+        }
+    }
+
+    /// Leaves what the share extension needs in the App Group (DropShareStore).
+    private func publishShare() {
+        var snapshot = DropShareSnapshot(
+            scope: scope, base: base, inbox: myInbox, inboxes: inboxes.map(\.name), enabled: isEnabled)
+        // Not looked up yet in this run (not connected since launch, say): keep what an
+        // earlier run found for the same account and org.
+        if !hasLookedUp, let stored = DropShareStore.load(), stored.scope == scope {
+            snapshot.base = stored.base
+            if snapshot.inboxes.isEmpty { snapshot.inboxes = stored.inboxes }
+        }
+        DropShareStore.save(snapshot)
     }
 
     private func collect(_ client: DropClient, inbox: String) async throws {

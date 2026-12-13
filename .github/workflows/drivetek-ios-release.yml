@@ -200,7 +200,7 @@ jobs:
           mkdir -p dist
           mv "${ipas[0]}" "dist/$IPA_NAME"
 
-          # Check what was signed: the app and both extensions carry the App
+          # Check what was signed: the app and its extensions carry the App
           # Group, the tunnel its Network Extension entitlement, and the
           # profile lists the devices it installs on.
           check="$RUNNER_TEMP/check"

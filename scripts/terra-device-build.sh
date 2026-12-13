@@ -40,7 +40,7 @@ xcodebuild -project Pangolin.xcodeproj -scheme PangoliniOS -configuration Releas
   DEVELOPMENT_TEAM="$TEAM" -allowProvisioningUpdates build
 
 APP=$DD/Build/Products/Release-iphoneos/PangoliniOS.app
-for appex in PacketTunneliOS PangolinLiveActivity; do
+for appex in PacketTunneliOS PangolinLiveActivity PangolinShareiOS; do
   [ -d "$APP/PlugIns/$appex.appex" ] || { echo "no $appex in $APP" >&2; exit 1; }
 done
 echo "== signature"

@@ -15,6 +15,8 @@ been built or run (see [macOS](#macos)).
   - tunnel `sa.drivetek.connect.PangoliniOS.PacketTunneliOS`
     (`packet-tunnel-provider`)
   - Live Activity `sa.drivetek.connect.PangoliniOS.PangolinLiveActivity`
+  - share extension `sa.drivetek.connect.PangoliniOS.Share` (Drop in the
+    share sheet, iOS only)
 - Name "Connect" on the iOS home screen (`CFBundleDisplayName`, so it isn't
   cut short; the Mac app keeps "Drivetek Connect"), and "Drivetek Connect" in
   the VPN settings, Shortcuts,
@@ -62,9 +64,16 @@ the `pgdrop` command and the phone shortcuts interoperate.
 - **iOS:** a Drop tab (About moved into Settings, so five tabs still fit):
   each device opens a menu for Photos and Videos or Files. Received files are
   in Files › On My iPhone › Drivetek Connect (`UIFileSharingEnabled`), and
-  the tab previews them. The app collects only while it is open; there is no
-  share-sheet extension yet (the standalone pgdrop-ios app has one, and
-  adding it here needs a fourth App ID and profile).
+  the tab previews them. The app collects only while it is open.
+- **iOS share sheet:** "Drivetek Connect" in any app's share sheet sends
+  files, photos and videos (up to 50) to a device's inbox
+  (`PangolinShareiOS/`). The extension can't sign in or look up resources,
+  so the app keeps what it needs in the App Group (`DropShareStore`: the
+  org's server, this device's inbox, the other inboxes) whenever it learns
+  them, and the extension uploads with the same `DropClient`. The tunnel
+  must be up; the sheet says so when the server can't be reached. Open the
+  app and connect once after installing, so it can record the server. The
+  inbox sent to last is listed first.
 - **macOS:** a Drop section in the menu: "Send File To" → a device → the open
   panel (titled with the device) → a notification; the last three arrivals
   (click to show in Finder). Files go to Downloads (`~/Drop` when Downloads
@@ -78,7 +87,7 @@ download) but wasteful: stop the other one once the app receives.
 ## Build on terra
 
 Needs Xcode with the iOS SDK, Go, and the team signed in under Xcode →
-Settings → Accounts. Xcode's automatic signing creates the three explicit App
+Settings → Accounts. Xcode's automatic signing creates the four explicit App
 IDs, the App Group and their development profiles; the iPhone must be
 registered on the team.
 
@@ -123,7 +132,7 @@ signing, but authenticated by the App Store Connect API key in
 `APPSTORE_API_KEY_P8_B64` (the macOS release's): Xcode creates a development
 certificate ("Created via API") and the development profiles through the API.
 The IPA installs only on the iPhones registered on the team when it was built.
-The run checks that the app and both extensions carry the App Group and the
+The run checks that the app and its extensions carry the App Group and the
 tunnel its Network Extension entitlement, and reports how many devices the
 profile lists. `scripts/drivetek-asc.py check-key` stops it first when the key
 cannot manage certificates.
@@ -151,8 +160,9 @@ The hosted runners' Xcode may lack iOS 27.1's SDK; the run then defines
 ## Build on Linux (luna)
 
 `omarchy-xtool/` is an [xtool](https://github.com/xtool-org/xtool) package
-for the three iOS targets, made with omarchy-apple-dev's
-`tools/xcodeproj2xtool.py` and then edited by hand:
+for the app, the tunnel and the Live Activity, made with omarchy-apple-dev's
+`tools/xcodeproj2xtool.py` and then edited by hand. It has no share
+extension, so an xtool build has no Drop in the share sheet:
 
 - a `PangolinGo` C target links `PangolinGo/libpangolin_ios_arm64.a` and
   stands in for `module.modulemap` and the tunnel's bridging header

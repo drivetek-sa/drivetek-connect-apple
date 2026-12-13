@@ -120,28 +120,6 @@ nonisolated enum DropRules {
         }
         return candidate
     }
-
-    /// The server's address from the org's private resource named `drop`, or nil.
-    /// Mirrors the desktop app: a web link, else (older servers) an HTTP resource's domain.
-    @MainActor
-    static func base(from resource: LauncherResource) -> String? {
-        guard resource.isPrivate, resource.enabled,
-            resource.name.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare(resourceName)
-                == .orderedSame
-        else { return nil }
-        var raw = resource.accessUrl ?? ""
-        if raw.isEmpty, resource.mode == "http" {
-            let host = resource.accessCopyValue.trimmingCharacters(in: .whitespaces)
-            if !host.isEmpty, !host.contains("/"), !host.contains(" ") { raw = "https://" + host }
-        }
-        guard let url = URLComponents(string: raw), let scheme = url.scheme?.lowercased(),
-            scheme == "http" || scheme == "https", let host = url.host, !host.isEmpty
-        else { return nil }
-        let port = url.port.map { ":\($0)" } ?? ""
-        var path = url.percentEncodedPath
-        while path.hasSuffix("/") { path.removeLast() }
-        return "\(scheme)://\(host)\(port)\(path)"
-    }
 }
 
 /// Talks to one Drop server.
