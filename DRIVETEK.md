@@ -1,22 +1,26 @@
 # Drivetek Connect (Apple)
 
-A rebranded build of the [Pangolin Apple client](https://github.com/fosrl/apple)
-(AGPL-3.0, © Fossorial, Inc.) for Drivetek's self-hosted Pangolin at
-`p.aloqaili.xyz`. The `drivetek` branch carries the rebrand on top of
-upstream; `main` follows upstream. The iOS app is built and installed on an
+A fork of [fosrl/apple](https://github.com/fosrl/apple) (AGPL-3.0,
+© Fossorial, Inc.) for Drivetek's server at `p.aloqaili.xyz`. The `drivetek`
+branch carries the changes on top of upstream; `main` follows upstream. The iOS app is built and installed on an
 iPhone. The macOS app is rebranded and has a release workflow, but has never
 been built or run (see [macOS](#macos)).
 
 ## What differs from upstream
 
-- Team `8747CCQ38T`. Bundle IDs moved from `net.pangolin.Pangolin…` to
-  `sa.drivetek.connect…`, App Group `group.sa.drivetek.connect`:
-  - app `sa.drivetek.connect.PangoliniOS`
-  - tunnel `sa.drivetek.connect.PangoliniOS.PacketTunneliOS`
-    (`packet-tunnel-provider`)
-  - Live Activity `sa.drivetek.connect.PangoliniOS.PangolinLiveActivity`
-  - share extension `sa.drivetek.connect.PangoliniOS.Share` (Drop in the
-    share sheet, iOS only)
+- Team `8747CCQ38T`, App Group `group.sa.drivetek.connect`, bundle IDs under
+  `sa.drivetek.connect` (Mac: the app `sa.drivetek.connect` and its system
+  extension `.PacketTunnel`; see [macOS](#macos)). iOS:
+  - app `sa.drivetek.connect.ios`
+  - tunnel `sa.drivetek.connect.ios.PacketTunnel` (`packet-tunnel-provider`)
+  - Live Activity `sa.drivetek.connect.ios.LiveActivity`
+  - share extension `sa.drivetek.connect.ios.Share` (Drop in the share
+    sheet, iOS only)
+
+  Until 13 Dec 2026 the iOS IDs were `sa.drivetek.connect.PangoliniOS` and
+  its children. iOS builds are development builds for Venus only, so the
+  renamed app installs beside the old one: delete the old "Connect" app (its
+  VPN profile goes with it) and sign in again in the new one.
 - Name "Connect" on the iOS home screen (`CFBundleDisplayName`, so it isn't
   cut short; the Mac app keeps "Drivetek Connect"), and "Drivetek Connect" in
   the VPN settings, Shortcuts,
@@ -25,26 +29,86 @@ been built or run (see [macOS](#macos)).
   "DRIVETEK." wordmark replaces the logo, and teal `#00B8A9` is the accent
   colour.
 - The built-in server is Drivetek's, `https://p.aloqaili.xyz`
-  (`ConfigManager.defaultHostname`), in place of Pangolin Cloud, on iOS and
-  macOS. Sign-in offers "Drivetek" or "Self-hosted" with a URL; Pangolin Cloud
-  is gone from the choices but can still be typed as a URL. Accounts saved
-  under the server's earlier name, `pangolin.aloqaili.xyz`, count as Drivetek
+  (`ConfigManager.defaultHostname`), in place of upstream's cloud service, on
+  iOS and macOS. Sign-in offers "Drivetek" or "Self-hosted" with a URL. Accounts
+  saved under the server's earlier host name count as Drivetek
   (`ConfigManager.isDefaultServer`): its API still answers on that name.
 
-The device-auth application name ("Pangolin iOS Client"), the tunnel agent
-string, the `pangolin://` URL scheme, keychain service names and storage paths
-are unchanged, so the server treats it as the stock client.
+## Names
+
+No upstream product name is left (the umbrella repository's `NAMING.md` is the
+contract between the forks): the project is `DrivetekConnect.xcodeproj` with
+the targets and schemes `DrivetekConnect` (Mac), `DrivetekConnectiOS`,
+`DrivetekConnectLiveActivity`, `DrivetekConnectShareiOS`, `PacketTunnel` and
+`PacketTunneliOS`; the Go library is `DrivetekConnectGo/libdrivetekconnect`
+(module `DrivetekConnectGo` through `module.modulemap`).
+
+What the server sees:
+
+- tunnel agent "Drivetek Connect macOS", "Drivetek Connect iOS" or "Drivetek
+  Connect iPadOS"; device-login application name the same with " Client";
+- user agent `drivetek-connect-<macos|ios>-<version>`, with the Drivetek
+  version; olm reports the upstream release (`DrivetekUpstreamVersion`).
+
+The server stores and shows these. Its dashboard's Agent filter only knows
+upstream's agent names, so it can't filter these clients.
+
+What keeps an upstream name, and why:
+
+- the `pangolin://` URL scheme stays registered beside the apps' own
+  `drivetek-connect://`, and stays the device-login web session's callback
+  scheme, only because the stock server's device-login success page opens it.
+  The widget and Live Activity links use `drivetek-connect://`;
+- the block page certificate keeps olm's subject ("Pangolin Block Page CA",
+  organization "Pangolin"): olm finds its CAs by those names;
+- copyright lines and the About screens' attribution, "Based on Pangolin by
+  Fossorial, Inc., AGPL-3.0", linking upstream;
+- the old names the Mac's migration reads once (below).
+
+### Migration from the Pangolin names (macOS)
+
+On the first start of 1.4, once and idempotently, logged to the app's log
+(`NameMigration`, before the config or accounts are read):
+
+| What | Before | After |
+|---|---|---|
+| Application Support folder | `~/Library/Application Support/Pangolin` | `~/Library/Application Support/DrivetekConnect` |
+| Settings file in it | `pangolin.json` | `drivetek-connect.json` |
+| Accounts file, CLI socket | `accounts.json`, `cli.sock` | unchanged, in the new folder |
+| Keychain service (session tokens, olm credentials) | `Pangolin: pangolin-macOS` | `drivetek-connect-macOS` |
+| Block page settings (user defaults) | `net.pangolin.Pangolin.BlockPage.userRemoved`, `.declinedCAs` | `sa.drivetek.connect.BlockPage.userRemoved`, `.declinedCAs` |
+| App log | `~/Library/Logs/Pangolin/app.log` | `~/Library/Logs/DrivetekConnect/app.log` |
+| Tunnel log (moved by the extension, as root) | `/Library/Logs/Pangolin/tunnel.log` | `/Library/Logs/DrivetekConnect/tunnel.log` |
+
+The bundle ID, signing team, App Group, Sparkle feed and key stay, so the
+update installs over the old app and its Keychain items stay readable. The VPN
+configuration is found by the tunnel's bundle ID, which stays, and was always
+named "Drivetek Connect", so no second profile appears. On iOS the new bundle
+ID means a fresh container and Keychain; the App Group holds nothing under
+the old names.
+
+### CLI companion mode (macOS)
+
+The Drivetek Connect CLI (`drivetek-connect`, t1nk333r/drivetek-connect-cli)
+signs in with the Mac app's session: it reads
+`~/Library/Application Support/DrivetekConnect/accounts.json` and asks the
+running app for the user's secrets over `cli.sock` in the same folder
+(`CLISecretsServer`; the app reads them from its Keychain items of the
+service `drivetek-connect-macOS`). The tunnel's olm agent is "Drivetek Connect
+macOS". The app's "Install Drivetek Connect CLI…" menu item installs the
+latest release of that repository to `/usr/local/bin/drivetek-connect`,
+checked against the release's `SHA256SUMS`.
 
 ## Drop
 
 A Taildrop stand-in, on iOS and macOS, matching the desktop app (Linux and
-Windows). Pangolin connects clients to sites, never to each other, so files
+Windows). The server connects clients to sites, never to each other, so files
 wait on a small inbox server until the receiving device collects them: dufs
 with one folder per device, published as an org's **private resource named
 `drop`**. Nothing is hard-coded: the app looks for that resource in the
 current org (the launcher API the Resources list uses) and uses its address;
-orgs without one have no Drop. The protocol is pgdrop's (homelab repo,
-`pangolin/drop/`), in `DrivetekConnect/Shared/Drop/`, so this app, the desktop app,
+orgs without one have no Drop. The protocol is pgdrop's (in the homelab
+repository), in `DrivetekConnect/Shared/Drop/`, so this app, the desktop app,
 the `pgdrop` command and the phone shortcuts interoperate.
 
 - **Send:** a send never overwrites (a clash becomes `name (2).ext`), and the
@@ -200,7 +264,7 @@ was free), Developer ID signed, app and DMG notarized ("Accepted") and stapled,
 installed on a Mac, so the system extension, the tunnel and Sparkle updates are
 untested.
 
-The `Pangolin` scheme builds a menu-bar app `sa.drivetek.connect` that
+The `DrivetekConnect` scheme builds a menu-bar app `sa.drivetek.connect` that
 embeds the system extension `sa.drivetek.connect.PacketTunnel`
 (`packet-tunnel-provider-systemextension`), App Group
 `group.sa.drivetek.connect`, team `8747CCQ38T`, signed Developer ID with
@@ -216,33 +280,26 @@ What changed for macOS:
   Drivetek Connect: "Drivetek Connect Setup", "Quit Drivetek Connect",
   "Welcome to Drivetek Connect", the login-item and VPN/extension prompts, and
   the CLI installer's administrator prompt ("Drivetek Connect wants to install
-  the Pangolin CLI.").
+  the Drivetek Connect CLI.").
 - The menu-bar icon (normal, dimmed, three loading frames) and the onboarding
   "look for this icon" picture are the monochrome Drivetek D from the iOS
   control symbol; the onboarding screenshots of the extension and VPN prompts
   show Drivetek Connect, its icon and `sa.drivetek.connect.PacketTunnel`.
 - About (Settings) and the menu's More section link the source:
-  "Source (AGPL-3.0)" → this fork.
+  "Source (AGPL-3.0)" → this fork; About carries the attribution line and
+  Documentation opens this file.
 - `DrivetekConnect_Installer.dmgcanvas` (DMG Canvas, not used by CI) has the D
   volume icon, volume name "Drivetek Connect", team `8747CCQ38T`, and no
   longer carries Fossorial's Apple ID or signing identity.
-- Xcode still names the product `DrivetekConnect.app` (the target keeps its upstream
-  name); the release workflow renames the exported bundle to
-  `Drivetek Connect.app`, which leaves its signature intact.
-
-What stays stock, as on iOS: the device-auth name "Pangolin macOS Client",
-the tunnel agent "Pangolin macOS", the `pangolin://` URL scheme, the keychain
-service `Pangolin: pangolin-macOS`, `~/Library/Application Support/Pangolin`
-and `/Library/Logs/Pangolin`, Swift type and file names. Text about the
-server or upstream products also stays: "your own Pangolin server", "Pangolin resource", "How Pangolin Works", the pangolin.net links,
-and the **Pangolin CLI** (the installer still downloads upstream's
-`pangolin-cli` and installs the `pangolin` command).
+- Xcode names the product `DrivetekConnect.app` (the target's name); the
+  release workflow renames the exported bundle to `Drivetek Connect.app`,
+  which leaves its signature intact.
 
 ### Updates (Sparkle)
 
 The app checks `https://t1nk333r.github.io/drivetek-connect-apple/mac-client/appcast.xml`
 (GitHub Pages from the `gh-pages` branch, root) and accepts only archives
-signed with the Drivetek EdDSA key, never Pangolin's:
+signed with the Drivetek EdDSA key, never upstream's:
 
 - `SUPublicEDKey` = `/9UPiULUgQjCoRH8yR2qdTrZTHLS0p1vSldfEu60xKQ=`
 - private key: `~/.config/drivetek-connect/sparkle_ed25519.key` on luna
@@ -260,8 +317,8 @@ Updates" reports up to date rather than an error.
 share and release together (`1.0`, `1.1`…). `DRIVETEK_UPSTREAM_VERSION` is the
 upstream release each platform is rebased on (macOS `0.16.2`, iOS `0.15.1`;
 upstream tags `mac-X.Y.Z`, `ios-X.Y.Z`); Info.plist carries it as
-`DrivetekUpstreamVersion`, the About screens show "1.0 - 0.16.2", and the
-server (user agent, olm) sees only it, as from the stock client. Build number
+`DrivetekUpstreamVersion`, the About screens show "1.0 - 0.16.2", and olm
+reports it to the server (the user agent carries the Drivetek version). Build number
 `X·1000000 + Y·10000` (`1000000` for 1.0); an extra iOS test build of the same
 version adds 1, 2… Set both upstream versions when taking an upstream release,
 and in `omarchy-xtool/*.plist`, which have no build settings. Until 13 Dec
@@ -272,7 +329,7 @@ and iOS builds were numbered 30–33.
 
 `.github/workflows/drivetek-macos-release.yml` runs on a `dtc-mac-X.Y` tag
 (or by hand with an existing tag) on `macos-latest`: `make build`, archive of
-the `Pangolin` scheme with `MARKETING_VERSION=X.Y` and build number
+the `DrivetekConnect` scheme with `MARKETING_VERSION=X.Y` and build number
 `X·1000000 + Y·10000`, Developer ID export, notarization of the app and of the
 DMG, Sparkle signature, a GitHub release "Drivetek Connect X.Y - <upstream>"
 with `Drivetek_Connect-X.Y.dmg`, and the new item in `mac-client/appcast.xml`

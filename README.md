@@ -1,26 +1,26 @@
-# [Pangolin](https://pangolin.net) Client for Apple Devices
+# Drivetek Connect for macOS and iOS
 
-This is the official Pangolin client with GUI for Apple devices. 
+Drivetek Connect connects your Mac, iPhone or iPad to your organization's
+private resources through Drivetek's server at `p.aloqaili.xyz`, or a
+self-hosted one. The macOS app lives in the menu bar; the iOS app adds a Live
+Activity, widgets, Shortcuts and Drop, which sends files between devices.
 
-Pangolin Client is currently available for macOS and iOS/iPadOS devices via the App Store.
-
-This client can be used with both:
-
-- [Pangolin Cloud](https://app.pangolin.net/auth/login) - Quickest and easiest way to get started using Pangolin.
-- [Self-hosted Pangolin](https://docs.pangolin.net/self-host/quick-install) - Fully self-hosted Community and Enterprise editions of Pangolin.
+Based on [Pangolin by Fossorial, Inc.](https://github.com/fosrl/apple), AGPL-3.0.
 
 ## Download & Install
 
-- [Pangolin for macOS Installer](https://pangolin.net/downloads/mac) - This is the official page to download the latest installer file for macOS.
-- [Pangolin for iOS/iPadOS](https://pangolin.net/downloads/ios) - This is the official page to download the latest version of the Pangolin app for iOS/iPadOS via the App Store.
-- [All Versions](https://github.com/fosrl/apple/releases) - The releases section of this repository contains release notes and download artifacts for the latest version and all older versions.
+- macOS: the DMG on this repository's
+  [releases](https://github.com/t1nk333r/drivetek-connect-apple/releases)
+  (`dtc-mac-X.Y`). Installed copies update themselves.
+- iOS: development builds for registered iPhones (`dtc-ios-X.Y`), installed
+  from a Mac; see [DRIVETEK.md](DRIVETEK.md).
 
 ## Compatibility
 
-- Compatible with macOS 14+
-- Compatible with iOS/iPadOS 17+
+- macOS 14+
+- iOS/iPadOS 17+
 
 ## Documentation
 
-- Documentation for the macOS client can be found at [docs.pangolin.net](https://docs.pangolin.net/manage/clients/install-client#mac).
-- Documentation for the iOS/iPadOS client can be found at [docs.pangolin.net](https://docs.pangolin.net/manage/clients/install-client#ios).
+[DRIVETEK.md](DRIVETEK.md) covers what this fork changes, how to build it on
+a Mac, on GitHub and on Linux, and how it is released.
