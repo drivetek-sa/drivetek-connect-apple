@@ -32,7 +32,7 @@ final class BlockPageTrustManager: ObservableObject {
     private var askedThisSession = Set<String>()
     private var askInFlight = false
 
-    private static let declinedKey = "net.pangolin.Pangolin.BlockPage.declinedCAs"
+    static let declinedKey = "sa.drivetek.connect.BlockPage.declinedCAs"
 
     private let logger: DrivetekConnectLog = {
         let subsystem = Bundle.main.bundleIdentifier ?? "sa.drivetek.connect"

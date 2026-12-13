@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Reset Pangolin client settings (DNS, MTU, and related preferences).
-# Quit Pangolin before running this script.
+# Reset Drivetek Connect settings (DNS, MTU, and related preferences).
+# Quit Drivetek Connect before running this script.
 
 set -e
 
 BUNDLE_ID="sa.drivetek.connect"
-CONFIG_FILE="pangolin.json"
+CONFIG_FILE="drivetek-connect.json"
 
 DEFAULT_CONFIG='{
   "dnsOverrideEnabled": true,
   "dnsTunnelEnabled": false
 }'
 
-echo "Resetting Pangolin client settings (DNS, MTU, etc.)..."
+echo "Resetting Drivetek Connect settings (DNS, MTU, etc.)..."
 
 write_default_config() {
   local config_path="$1"
@@ -35,11 +35,6 @@ clear_config_at() {
   write_default_config "$config_path"
 }
 
-# Standard Application Support (non-sandboxed or when running from Xcode)
-clear_config_at "Application Support" "$HOME/Library/Application Support/Pangolin"
+clear_config_at "Application Support" "$HOME/Library/Application Support/DrivetekConnect"
 
-# Sandboxed app container (if present)
-clear_config_at "sandbox container" \
-  "$HOME/Library/Containers/$BUNDLE_ID/Data/Library/Application Support/Pangolin"
-
-echo "Done. Restart Pangolin to pick up the reset settings."
+echo "Done. Restart Drivetek Connect to pick up the reset settings."

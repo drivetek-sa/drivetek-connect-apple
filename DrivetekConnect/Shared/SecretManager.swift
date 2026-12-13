@@ -3,15 +3,19 @@ import Foundation
 import Security
 
 class SecretManager: ObservableObject {
-    private let service: String = {
+    /// The Keychain service of this app's secrets. The Mac app's items moved here from their
+    /// earlier name (NameMigration).
+    nonisolated static let service: String = {
         #if os(iOS)
-        return "Pangolin: pangolin-iOS"
+        return "drivetek-connect-iOS"
         #elseif os(macOS)
-        return "Pangolin: pangolin-macOS"
+        return "drivetek-connect-macOS"
         #else
-        return "Pangolin"
+        return "drivetek-connect"
         #endif
     }()
+
+    private let service = SecretManager.service
 
     private func saveSecret(key: String, value: String) -> Bool {
         guard let data = value.data(using: .utf8) else {

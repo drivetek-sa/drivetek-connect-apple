@@ -68,7 +68,7 @@ nonisolated enum LogFiles {
         #if os(macOS)
         // The system extension runs as root, so its app group container is root's. Write
         // somewhere the app (running as the user) can read instead.
-        return URL(fileURLWithPath: "/Library/Logs/Pangolin/tunnel.log")
+        return URL(fileURLWithPath: "/Library/Logs/DrivetekConnect/tunnel.log")
         #else
         return appGroupLogsDirectory?.appendingPathComponent("tunnel.log")
         #endif
@@ -78,7 +78,7 @@ nonisolated enum LogFiles {
     static var appURL: URL? {
         #if os(macOS)
         return FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Logs/Pangolin/app.log")
+            .appendingPathComponent("Library/Logs/DrivetekConnect/app.log")
         #else
         return appGroupLogsDirectory?.appendingPathComponent("app.log")
         #endif
@@ -92,6 +92,36 @@ nonisolated enum LogFiles {
     static func backupURL(for url: URL) -> URL {
         url.appendingPathExtension("1")
     }
+
+    #if os(macOS)
+    /// Moves the log folder of the app's earlier name ("Pangolin", beside the current one) to
+    /// the folder of url, once: the process that owns the folder does it, the app for its log
+    /// in the user's Library and the tunnel, as root, for its log in /Library. Returns what it
+    /// did, for the log, or nil when there was nothing to move.
+    static func moveLegacyDirectory(for url: URL) -> String? {
+        let fm = FileManager.default
+        let directory = url.deletingLastPathComponent()
+        let legacy = directory.deletingLastPathComponent()
+            .appendingPathComponent("Pangolin", isDirectory: true)
+        var isDirectory: ObjCBool = false
+        guard fm.fileExists(atPath: legacy.path, isDirectory: &isDirectory), isDirectory.boolValue
+        else { return nil }
+        if !fm.fileExists(atPath: directory.path), (try? fm.moveItem(at: legacy, to: directory)) != nil {
+            return "Moved the log folder \(legacy.path) to \(directory.path)"
+        }
+        // The new folder exists already: keep its files and bring over the others.
+        try? fm.createDirectory(
+            at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o755])
+        for name in (try? fm.contentsOfDirectory(atPath: legacy.path)) ?? [] {
+            let target = directory.appendingPathComponent(name)
+            if !fm.fileExists(atPath: target.path) {
+                try? fm.moveItem(at: legacy.appendingPathComponent(name), to: target)
+            }
+        }
+        try? fm.removeItem(at: legacy)
+        return "Moved the logs in \(legacy.path) to \(directory.path)"
+    }
+    #endif
 
     #if os(iOS)
     private static var appGroupLogsDirectory: URL? {
@@ -137,6 +167,9 @@ nonisolated final class LogFileWriter: @unchecked Sendable {
     // Only used on `queue`.
     private var handle: FileHandle?
     private var size: UInt64 = 0
+    #if os(macOS)
+    private var movedLegacyDirectory = false
+    #endif
 
     init(url: URL?) {
         self.url = url
@@ -150,8 +183,19 @@ nonisolated final class LogFileWriter: @unchecked Sendable {
 
     private func append(_ line: String) {
         guard let url else { return }
-        let data = Data(line.utf8)
+        var data = Data(line.utf8)
         if handle == nil {
+            #if os(macOS)
+            if !movedLegacyDirectory {
+                movedLegacyDirectory = true
+                if let note = LogFiles.moveLegacyDirectory(for: url) {
+                    os_log(
+                        "%{public}@", log: OSLog(subsystem: "sa.drivetek.connect", category: "LogFileWriter"),
+                        type: .info, note)
+                    data = Data(LogLineFormat.format(date: Date(), severity: .info, message: note).utf8) + data
+                }
+            }
+            #endif
             open(url)
         }
         if handle != nil, size + UInt64(data.count) > LogFiles.maxFileSize {

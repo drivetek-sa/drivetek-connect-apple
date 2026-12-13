@@ -26,6 +26,7 @@ class ConfigManager: ObservableObject {
     }
 
     private let configPath: URL
+    static let configFileName = "drivetek-connect.json"
     static let defaultTunnelMTU = 1280
     private static let tunnelMTURange = 576...65535
 
@@ -35,20 +36,7 @@ class ConfigManager: ObservableObject {
     }()
 
     init() {
-        // Migrate data from sandboxed location if needed (macOS only)
-        #if os(macOS)
-        _ = SandboxMigration.migrateIfNeeded()
-        #endif
-        
-        let appSupport = FileManager.default.urls(
-            for: .applicationSupportDirectory, in: .userDomainMask
-        ).first!
-        let pangolinDir = appSupport.appendingPathComponent("Pangolin", isDirectory: true)
-
-        // Create directory if it doesn't exist
-        try? FileManager.default.createDirectory(at: pangolinDir, withIntermediateDirectories: true)
-
-        self.configPath = pangolinDir.appendingPathComponent("pangolin.json")
+        self.configPath = AccountStoreLocation.directory.appendingPathComponent(Self.configFileName)
         self.config = load()
         ensureDNSDefaults()
     }

@@ -28,10 +28,6 @@ class AccountManager: ObservableObject {
     }()
 
     init() {
-        // Migrate data from sandboxed location if needed (macOS only)
-        #if os(macOS)
-        _ = SandboxMigration.migrateIfNeeded()
-        #endif
         load()
     }
 
@@ -187,15 +183,27 @@ class AccountManager: ObservableObject {
 }
 
 enum AccountStoreLocation {
-    static var url: URL {
-        let base = FileManager.default.urls(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask
-        )[0]
+    /// The app's folder in Application Support. The CLI's companion mode finds the Mac app's
+    /// accounts.json and cli.sock in it, so a new name changes there too.
+    static let directoryName = "DrivetekConnect"
 
-        let dir = base.appendingPathComponent("Pangolin", isDirectory: true)
+    /// `~/Library/Application Support/DrivetekConnect` (inside the container on iOS).
+    static var directoryURL: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent(directoryName, isDirectory: true)
+    }
+
+    /// The folder, created if missing, after moving the Mac app's earlier folder to it.
+    static var directory: URL {
+        #if os(macOS)
+        _ = NameMigration.ensured
+        #endif
+        let dir = directoryURL
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
 
-        return dir.appendingPathComponent("accounts.json")
+    static var url: URL {
+        directory.appendingPathComponent("accounts.json")
     }
 }

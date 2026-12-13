@@ -32,7 +32,7 @@ enum BlockPageCA {
     private static let renewBefore: TimeInterval = 30 * 24 * 3600
     private static let backdate: TimeInterval = 3600
 
-    private static let removedKey = "net.pangolin.Pangolin.BlockPage.userRemoved"
+    static let removedKey = "sa.drivetek.connect.BlockPage.userRemoved"
 
     // MARK: - State
 
