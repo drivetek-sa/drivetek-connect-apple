@@ -363,8 +363,17 @@ class APIClient: ObservableObject {
     func pollDeviceAuth(code: String, hostnameOverride: String? = nil) async throws -> (DeviceAuthPollResponse, String?) {
         let (data, response) = try await makeRequest(method: "GET", path: "/auth/device-web-auth/poll/\(code)", hostnameOverride: hostnameOverride)
         
-        let pollResponse: DeviceAuthPollResponse = try parseResponse(data, response)
-        
+        var pollResponse: DeviceAuthPollResponse = try parseResponse(data, response)
+        // The server puts the code's state ("Code not yet verified", "Code expired", "Code not
+        // found") in the wrapper's message, not in data.
+        if pollResponse.message == nil,
+            let wrapper = try? JSONDecoder().decode(APIResponse<DeviceAuthPollResponse>.self, from: data),
+            let message = wrapper.message
+        {
+            pollResponse = DeviceAuthPollResponse(
+                verified: pollResponse.verified, message: message, token: pollResponse.token)
+        }
+
         // Extract token if verified
         var sessionToken: String? = nil
         if pollResponse.verified, let token = pollResponse.token {

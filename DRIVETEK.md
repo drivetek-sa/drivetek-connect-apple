@@ -34,6 +34,13 @@ been built or run (see [macOS](#macos)).
   iOS and macOS. Sign-in offers "Drivetek" or "Self-hosted" with a URL. Accounts
   saved under the server's earlier host name count as Drivetek
   (`ConfigManager.isDefaultServer`): its API still answers on that name.
+- Signing in stops as soon as the server says the code is gone. When the code
+  disappears after the app saw it waiting, the app says another device used it,
+  and that changing the password signs out every other
+  session (`AuthError.deviceCodeClaimed`, `DevicePollOutcome` in
+  `Shared/AuthManager.swift`). Upstream reads the code's state from the wrong
+  field (`APIClient.pollDeviceAuth`), so it never notices and keeps polling
+  until its own 5 minutes run out.
 
 ## Names
 

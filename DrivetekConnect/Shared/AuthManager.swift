@@ -177,6 +177,7 @@ class AuthManager: ObservableObject {
                     TimeInterval(startResponse.expiresInSeconds))
                 var verified = false
                 var sessionToken: String?
+                var seenPending = false
 
                 while !verified && Date() < expiresAt {
                     // Check for cancellation
@@ -193,14 +194,25 @@ class AuthManager: ObservableObject {
                     if pollResponse.verified {
                         verified = true
                         sessionToken = token
-                    } else if let message = pollResponse.message,
-                        message.contains("expired") || message.contains("not found")
-                    {
+                        continue
+                    }
+                    switch DevicePollOutcome(message: pollResponse.message, seenPending: seenPending) {
+                    case .expired:
                         await MainActor.run {
                             self.deviceAuthCode = nil
                             self.deviceAuthLoginURL = nil
                         }
                         throw AuthError.deviceCodeExpired
+                    case .claimed:
+                        await MainActor.run {
+                            self.deviceAuthCode = nil
+                            self.deviceAuthLoginURL = nil
+                        }
+                        throw AuthError.deviceCodeClaimed
+                    case .pending:
+                        seenPending = true
+                    case .unknown:
+                        break
                     }
                 }
 
@@ -918,6 +930,7 @@ enum AuthError: Error, LocalizedError {
     case emailVerificationRequired
     case deviceCodeExpired
     case invalidToken
+    case deviceCodeClaimed
 
     var errorDescription: String? {
         switch self {
@@ -929,6 +942,29 @@ enum AuthError: Error, LocalizedError {
             return "Device code expired. Please try again."
         case .invalidToken:
             return "Invalid session token"
+        case .deviceCodeClaimed:
+            return "Another device used this sign-in code before this app could. "
+                + "If you approved it, someone else may be signed in to your account: "
+                + "changing your password signs out every other session. Then try again."
+        }
+    }
+}
+
+/// What an unverified answer to GET /auth/device-web-auth/poll/:code means. The server deletes a
+/// code when a poll exchanges it for a session, and otherwise only after it expires. So "Code not
+/// found" before expiry means another poller took the session, once this app has seen the code
+/// waiting. Before that it can be a read replica that hasn't caught up with the new code.
+enum DevicePollOutcome: Equatable {
+    case pending, expired, claimed, unknown
+
+    init(message: String?, seenPending: Bool) {
+        let message = message ?? ""
+        if message.contains("expired") {
+            self = .expired
+        } else if message.contains("not found") {
+            self = seenPending ? .claimed : .unknown
+        } else {
+            self = .pending
         }
     }
 }
