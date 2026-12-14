@@ -1100,7 +1100,9 @@ struct SitesSubmenu: View {
                     dotColor: site.connected ? .green : Color.secondary.opacity(0.5),
                     controller: controller
                 ) {
-                    SiteDetailSubmenu(siteID: site.id, olmStatusManager: olmStatusManager)
+                    SiteDetailSubmenu(
+                        siteID: site.id, olmStatusManager: olmStatusManager,
+                        exitNodes: tunnelManager.availableExitNodes)
                 }
             }
         } else if olmStatusManager.socketStatus == nil && !tunnelManager.isNEConnected {
@@ -1117,10 +1119,12 @@ struct SitesSubmenu: View {
 struct SiteDetailSubmenu: View {
     let siteID: String
     @ObservedObject var olmStatusManager: OLMStatusManager
+    /// The org's exit nodes, to label a site that backs one.
+    let exitNodes: [SiteResource]
 
     private var site: SiteStatusItem? {
         guard let status = olmStatusManager.socketStatus else { return nil }
-        return SiteStatusItem.list(from: status).first { $0.id == siteID }
+        return SiteStatusItem.list(from: status, exitNodes: exitNodes).first { $0.id == siteID }
     }
 
     var body: some View {
@@ -1141,7 +1145,10 @@ struct SiteDetailSubmenu: View {
             .padding(.horizontal, MenuMetrics.rowHorizontalPadding)
             .frame(maxWidth: .infinity, minHeight: MenuMetrics.rowHeight, alignment: .leading)
             MenuDetailRow(label: "Connection", value: site.connection ?? "—")
-            MenuDetailRow(label: "Exit Node", value: site.connection != nil ? (site.isGateway ? "Yes" : "No") : "—")
+            // Only a site backing an exit node has the row.
+            if let exitNode = site.exitNode {
+                MenuDetailRow(label: "Exit Node", value: exitNode)
+            }
             MenuDetailRow(label: "Endpoint", value: Self.display(site.endpoint))
             MenuDetailRow(label: "Last Seen", value: site.lastSeenDescription)
         } else {

@@ -57,11 +57,13 @@ struct SiteStatusRow: View {
 struct SiteStatusSheet: View {
     let siteID: String
     @ObservedObject var olmStatusManager: OLMStatusManager
+    /// The org's exit nodes, to label a site that backs one.
+    let exitNodes: [SiteResource]
     @Environment(\.dismiss) private var dismiss
 
     private var site: SiteStatusItem? {
         guard let status = olmStatusManager.socketStatus else { return nil }
-        return SiteStatusItem.list(from: status).first { $0.id == siteID }
+        return SiteStatusItem.list(from: status, exitNodes: exitNodes).first { $0.id == siteID }
     }
 
     var body: some View {
@@ -105,7 +107,10 @@ struct SiteStatusSheet: View {
                 detailRow(label: "Site", value: site.name)
                 statusRow(connected: site.connected)
                 detailRow(label: "Connection", value: site.connection ?? "—")
-                detailRow(label: "Exit Node", value: site.connection != nil ? (site.isGateway ? "Yes" : "No") : "—")
+                // Only a site backing an exit node has the row.
+                if let exitNode = site.exitNode {
+                    detailRow(label: "Exit Node", value: exitNode)
+                }
                 detailRow(label: "Endpoint", value: display(site.endpoint))
                 detailRow(label: "Last Seen", value: site.lastSeenDescription)
             }

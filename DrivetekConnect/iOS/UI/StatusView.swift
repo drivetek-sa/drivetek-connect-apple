@@ -97,7 +97,8 @@ struct StatusView: View {
         }
         .sheet(isPresented: siteSheetPresented) {
             if let selectedSiteID {
-                SiteStatusSheet(siteID: selectedSiteID, olmStatusManager: olmStatusManager)
+                SiteStatusSheet(
+                    siteID: selectedSiteID, olmStatusManager: olmStatusManager, exitNodes: exitNodes)
             }
         }
 

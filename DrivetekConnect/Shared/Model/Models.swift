@@ -481,11 +481,18 @@ struct SiteStatusItem: Identifiable, Equatable {
     let lastSeen: String?
     /// "Local", "Relay", or "Direct". Nil when the status payload has no connection flags.
     let connection: String?
-    /// True when this site is one of those currently used as the exit node (gateway)
-    /// that all traffic is routed through.
-    let isGateway: Bool
+    /// `exitNodeInUse` when the site backs the exit node (gateway) all traffic is routed
+    /// through now, `exitNodeAvailable` when it backs one of `exitNodes` that could be
+    /// selected, and nil when it backs none (and for the Server row).
+    let exitNode: String?
 
-    static func list(from status: SocketStatusResponse) -> [SiteStatusItem] {
+    static let exitNodeInUse = "In use"
+    static let exitNodeAvailable = "Available"
+
+    /// The sites in `status`. Pass the org's exit nodes to label the sites that back one.
+    static func list(
+        from status: SocketStatusResponse, exitNodes: [SiteResource] = []
+    ) -> [SiteStatusItem] {
         var items: [SiteStatusItem] = []
         if let exitNode = status.exitNode {
             items.append(
@@ -496,11 +503,12 @@ struct SiteStatusItem: Identifiable, Equatable {
                     endpoint: exitNode.endpoint,
                     lastSeen: exitNode.lastSeen,
                     connection: nil,
-                    isGateway: false
+                    exitNode: nil
                 )
             )
         }
         let gatewaySiteIds: Set<Int> = status.gatewayActive == true ? Set(status.gatewaySiteIds ?? []) : []
+        let exitNodeSiteIds = Set(exitNodes.flatMap(\.siteIds))
         if let peers = status.peers {
             for key in peers.keys.sorted() {
                 guard let peer = peers[key] else { continue }
@@ -512,12 +520,24 @@ struct SiteStatusItem: Identifiable, Equatable {
                         endpoint: peer.endpoint,
                         lastSeen: peer.lastSeen,
                         connection: connectionLabel(isLocal: peer.isLocal, isRelay: peer.isRelay),
-                        isGateway: peer.siteId.map { gatewaySiteIds.contains($0) } ?? false
+                        exitNode: exitNodeLabel(
+                            siteId: peer.siteId, inUse: gatewaySiteIds, available: exitNodeSiteIds)
                     )
                 )
             }
         }
         return items
+    }
+
+    static func exitNodeLabel(siteId: Int?, inUse: Set<Int>, available: Set<Int>) -> String? {
+        guard let siteId else { return nil }
+        if inUse.contains(siteId) {
+            return exitNodeInUse
+        }
+        if available.contains(siteId) {
+            return exitNodeAvailable
+        }
+        return nil
     }
 
     static func connectionLabel(isLocal: Bool?, isRelay: Bool?) -> String {
