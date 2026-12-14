@@ -66,7 +66,7 @@ launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null
 
 app=$DD/Build/Products/Release-iphoneos/DrivetekConnectiOS.app
 build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")
-xcrun devicectl list devices 2>/dev/null | grep -q "$VENUS.*available" ||
+xcrun devicectl list devices 2>/dev/null | grep -qE "$VENUS.*(available|connected)" ||
   result venus-not-connected "build=$build" 3
 xcrun devicectl device install app --device "$VENUS" "$app" >/tmp/dtc-install.log 2>&1 ||
   { tail -5 /tmp/dtc-install.log; result install-failed "build=$build" 6; }

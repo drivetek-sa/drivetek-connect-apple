@@ -51,7 +51,7 @@ fi
 trap 'rm -f "$LOCK"; rm -rf "$work"' EXIT
 
 devices=$(xcrun devicectl list devices 2>/dev/null)
-grep -q "$VENUS.*available" <<<"$devices" || result venus-not-connected "build=$build" 3
+grep -qE "$VENUS.*(available|connected)" <<<"$devices" || result venus-not-connected "build=$build" 3
 xcrun devicectl device install app --device "$VENUS" "$app" >"$work/install.log" 2>&1 ||
   { tail -5 "$work/install.log"; result install-failed "build=$build" 6; }
 installed=$(xcrun devicectl device info apps --device "$VENUS" \
