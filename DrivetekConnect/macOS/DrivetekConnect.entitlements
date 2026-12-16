@@ -11,6 +11,7 @@
 	<key>com.apple.security.application-groups</key>
 	<array>
 		<string>group.sa.drivetek.connect</string>
+		<string>$(TeamIdentifierPrefix)sa.drivetek.connect</string>
 	</array>
 	<key>com.apple.security.temporary-exception.mach-lookup.global-name</key>
 	<array>

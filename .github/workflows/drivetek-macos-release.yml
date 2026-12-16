@@ -4,8 +4,9 @@
 # tag. X.Y is the Drivetek Connect version all the Drivetek apps share and
 # release together; the upstream macOS release the branch is rebased on is the
 # project's DRIVETEK_UPSTREAM_VERSION and shows beside it ("1.0 - 0.16.2"). The app is a Developer ID build with a packet
-# tunnel system extension, which macOS refuses to load unless both are signed
-# with Developer ID profiles and notarized, so the job stops at the start when
+# tunnel system extension and a share extension (Drop in the Share menu), which
+# macOS refuses to load unless each is signed with its Developer ID profile and
+# notarized, so the job stops at the start when
 # any signing secret is missing. DRIVETEK.md says how to export them.
 #
 # Output: a notarized DMG on the GitHub release for the tag, signed for
@@ -53,6 +54,7 @@ env:
   APP_NAME: "Drivetek Connect"
   APP_BUNDLE_ID: "sa.drivetek.connect"
   EXT_BUNDLE_ID: "sa.drivetek.connect.PacketTunnel"
+  SHARE_BUNDLE_ID: "sa.drivetek.connect.Share"
   TEAM_ID: "8747CCQ38T"
   PAGES_URL: "https://t1nk333r.github.io/drivetek-connect-apple"
 
@@ -66,6 +68,7 @@ jobs:
       MACOS_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_P12_PASSWORD }}
       MACOS_PROFILE_APP_B64: ${{ secrets.MACOS_PROFILE_APP_B64 }}
       MACOS_PROFILE_EXT_B64: ${{ secrets.MACOS_PROFILE_EXT_B64 }}
+      MACOS_PROFILE_SHARE_B64: ${{ secrets.MACOS_PROFILE_SHARE_B64 }}
       APPSTORE_API_KEY_P8_B64: ${{ secrets.APPSTORE_API_KEY_P8_B64 }}
       APPSTORE_API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
       APPSTORE_API_ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
@@ -85,7 +88,7 @@ jobs:
           fi
           missing=""
           for name in MACOS_DEVELOPER_ID_P12_B64 MACOS_DEVELOPER_ID_P12_PASSWORD \
-                      MACOS_PROFILE_APP_B64 MACOS_PROFILE_EXT_B64 \
+                      MACOS_PROFILE_APP_B64 MACOS_PROFILE_EXT_B64 MACOS_PROFILE_SHARE_B64 \
                       APPSTORE_API_KEY_P8_B64 APPSTORE_API_KEY_ID APPSTORE_API_ISSUER_ID \
                       SPARKLE_ED_PRIVATE_KEY; do
             [ -n "${!name:-}" ] || missing="$missing $name"
@@ -174,17 +177,20 @@ jobs:
           }
           install_profile "$MACOS_PROFILE_APP_B64" "$APP_BUNDLE_ID" APP_PROFILE_NAME
           install_profile "$MACOS_PROFILE_EXT_B64" "$EXT_BUNDLE_ID" EXT_PROFILE_NAME
+          install_profile "$MACOS_PROFILE_SHARE_B64" "$SHARE_BUNDLE_ID" SHARE_PROFILE_NAME
 
       - name: Point the project at the installed profiles
-        # The project names the profiles "Drivetek Connect Developer ID" and
-        # "Drivetek Connect Tunnel Developer ID"; use whatever the secrets hold.
+        # The project names the profiles "Drivetek Connect Developer ID",
+        # "Drivetek Connect Tunnel Developer ID" and "Drivetek Connect Share
+        # Developer ID"; use whatever the secrets hold.
         run: |
           python3 - <<'EOF'
           import os, pathlib
           p = pathlib.Path("DrivetekConnect.xcodeproj/project.pbxproj")
           s = p.read_text()
           for old, env in (("Drivetek Connect Developer ID", "APP_PROFILE_NAME"),
-                           ("Drivetek Connect Tunnel Developer ID", "EXT_PROFILE_NAME")):
+                           ("Drivetek Connect Tunnel Developer ID", "EXT_PROFILE_NAME"),
+                           ("Drivetek Connect Share Developer ID", "SHARE_PROFILE_NAME")):
               key = f'"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = "{old}";'
               assert s.count(key) == 2, (key, s.count(key))
               new = os.environ[env].replace("\\", "\\\\").replace('"', '\\"')
@@ -216,6 +222,7 @@ jobs:
             -c "Add :provisioningProfiles dict" \
             -c "Add :provisioningProfiles:$APP_BUNDLE_ID string $APP_PROFILE_NAME" \
             -c "Add :provisioningProfiles:$EXT_BUNDLE_ID string $EXT_PROFILE_NAME" \
+            -c "Add :provisioningProfiles:$SHARE_BUNDLE_ID string $SHARE_PROFILE_NAME" \
             "$plist"
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/DrivetekConnect.xcarchive" \
@@ -233,6 +240,14 @@ jobs:
             echo "::error::$ext is missing or lacks the packet-tunnel-provider-systemextension entitlement"
             exit 1
           fi
+          share="$app/Contents/PlugIns/DrivetekConnectShareMac.appex"
+          share_ents=$(codesign -d --entitlements - --xml "$share" 2>/dev/null || true)
+          for want in com.apple.security.app-sandbox "$TEAM_ID.sa.drivetek.connect"; do
+            if ! grep -q "$want" <<<"$share_ents"; then
+              echo "::error::$share is missing or lacks $want in its entitlements"
+              exit 1
+            fi
+          done
           echo "APP_PATH=$app" >> "$GITHUB_ENV"
           upstream=$(/usr/libexec/PlistBuddy -c 'Print :DrivetekUpstreamVersion' "$app/Contents/Info.plist")
           if [ -z "$upstream" ]; then

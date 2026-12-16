@@ -9,13 +9,14 @@ been built or run (see [macOS](#macos)).
 ## What differs from upstream
 
 - Team `8747CCQ38T`, App Group `group.sa.drivetek.connect`, bundle IDs under
-  `sa.drivetek.connect` (Mac: the app `sa.drivetek.connect` and its system
-  extension `.PacketTunnel`; see [macOS](#macos)). iOS:
+  `sa.drivetek.connect` (Mac: the app `sa.drivetek.connect`, its system
+  extension `.PacketTunnel` and its share extension `.Share`; see
+  [macOS](#macos)). iOS:
   - app `sa.drivetek.connect.ios`
   - tunnel `sa.drivetek.connect.ios.PacketTunnel` (`packet-tunnel-provider`)
   - Live Activity `sa.drivetek.connect.ios.LiveActivity`
   - share extension `sa.drivetek.connect.ios.Share` (Drop in the share
-    sheet, iOS only)
+    sheet)
 
   Through 1.4 the iOS IDs were `sa.drivetek.connect.PangoliniOS` and its
   children; the new ones arrive in 1.5. iOS builds are development builds
@@ -47,8 +48,8 @@ been built or run (see [macOS](#macos)).
 No upstream product name is left (the umbrella repository's `NAMING.md` is the
 contract between the forks): the project is `DrivetekConnect.xcodeproj` with
 the targets and schemes `DrivetekConnect` (Mac), `DrivetekConnectiOS`,
-`DrivetekConnectLiveActivity`, `DrivetekConnectShareiOS`, `PacketTunnel` and
-`PacketTunneliOS`; the Go library is `DrivetekConnectGo/libdrivetekconnect`
+`DrivetekConnectLiveActivity`, `DrivetekConnectShareiOS`,
+`DrivetekConnectShareMac`, `PacketTunnel` and `PacketTunneliOS`; the Go library is `DrivetekConnectGo/libdrivetekconnect`
 (module `DrivetekConnectGo` through `module.modulemap`).
 
 What the server sees:
@@ -152,6 +153,21 @@ the `pgdrop` command and the phone shortcuts interoperate.
   (click to show in Finder). Files go to Downloads (`~/Drop` when Downloads
   can't be written; macOS asks once for Downloads access). Settings →
   General → Drop has the switch and the inbox name.
+- **macOS Share menu:** "Drivetek Connect" in the Share menu of Finder,
+  Photos, Safari and other apps sends files, photos and videos (up to 50) to a
+  device's inbox (`DrivetekConnectShareMac/`, a sandboxed app extension
+  embedded in the app). It is the iOS share sheet's model
+  (`Shared/Drop/DropShareModel.swift`) in a Mac sheet: Finder's files are sent
+  from where they are, folders are skipped. The app isn't sandboxed and the
+  extension is, so on the Mac `DropShareStore` keeps its snapshot as files in
+  an App Group container (`Drop/` in
+  `~/Library/Group Containers/8747CCQ38T.sa.drivetek.connect`) rather than in
+  a suite's user defaults. That group is the team-prefixed one, which every
+  Developer ID profile allows (`8747CCQ38T.*`); the share extension's App ID
+  has no `group.sa.drivetek.connect`, and only the developer portal can add it. As on iOS, the tunnel must be up and the app must
+  have found the org's Drop server once. If it is missing from the menu,
+  turn it on in System Settings → General → Login Items & Extensions →
+  Sharing (macOS 14: Privacy & Security → Extensions → Sharing).
 
 On a device that already runs pgdrop's receiver with the same inbox, two
 receivers are safe (whoever deletes first wins; the hash check guards each
@@ -275,10 +291,13 @@ untested.
 
 The `DrivetekConnect` scheme builds a menu-bar app `sa.drivetek.connect` that
 embeds the system extension `sa.drivetek.connect.PacketTunnel`
-(`packet-tunnel-provider-systemextension`), App Group
-`group.sa.drivetek.connect`, team `8747CCQ38T`, signed Developer ID with
-manual profiles named `Drivetek Connect Developer ID` and
-`Drivetek Connect Tunnel Developer ID`.
+(`packet-tunnel-provider-systemextension`) and the share extension
+`sa.drivetek.connect.Share` (sandboxed, Drop in the Share menu), App Groups
+`group.sa.drivetek.connect` (app and tunnel) and
+`8747CCQ38T.sa.drivetek.connect` (app and share extension), team `8747CCQ38T`, signed Developer ID with
+manual profiles named `Drivetek Connect Developer ID`,
+`Drivetek Connect Tunnel Developer ID` and
+`Drivetek Connect Share Developer ID`.
 
 What changed for macOS:
 
@@ -367,6 +386,7 @@ Secrets it needs besides `SPARKLE_ED_PRIVATE_KEY` (set):
 | `MACOS_DEVELOPER_ID_P12_PASSWORD` | The password chosen for that export |
 | `MACOS_PROFILE_APP_B64` | Developer ID provisioning profile for `sa.drivetek.connect` with the Network Extension (packet tunnel), System Extension and App Groups (`group.sa.drivetek.connect`) capabilities. developer.apple.com → Profiles → + → Developer ID; download and `base64 -i file.provisionprofile` |
 | `MACOS_PROFILE_EXT_B64` | The same for `sa.drivetek.connect.PacketTunnel` (Network Extension, App Groups) |
+| `MACOS_PROFILE_SHARE_B64` | The same for `sa.drivetek.connect.Share`, the share extension (App Groups, no group picked: it uses the team-prefixed `8747CCQ38T.sa.drivetek.connect`). App ID and profile ("Drivetek Connect Share Developer ID", Developer ID G2 certificate) were made with the App Store Connect API on 16 Dec 2026; registering an App ID needs a key with the Admin role |
 | `APPSTORE_API_KEY_P8_B64` | App Store Connect → Users and Access → Integrations → Team Keys → + (role Developer is enough for notarization; the iOS build workflow needs one that may manage certificates); `base64 -i AuthKey_XXXX.p8`. The key downloads once only |
 | `APPSTORE_API_KEY_ID` | That key's ID |
 | `APPSTORE_API_ISSUER_ID` | The Issuer ID shown above the keys |

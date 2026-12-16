@@ -14,6 +14,7 @@
 		90D197442EC96BEC00912E68 /* sa.drivetek.connect.PacketTunnel.systemextension in Embed System Extensions */ = {isa = PBXBuildFile; fileRef = 90D197392EC96BEC00912E68 /* sa.drivetek.connect.PacketTunnel.systemextension */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		90LA01012F1000010097F387 /* DrivetekConnectLiveActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 90LA01002F1000010097F387 /* DrivetekConnectLiveActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		90SE01012F1000030097F387 /* DrivetekConnectShareiOS.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 90SE01002F1000030097F387 /* DrivetekConnectShareiOS.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		90SM01012F1000040097F387 /* DrivetekConnectShareMac.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 90SM01002F1000040097F387 /* DrivetekConnectShareMac.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -73,6 +74,13 @@
 			remoteGlobalIDString = 90SE01042F1000030097F387;
 			remoteInfo = DrivetekConnectShareiOS;
 		};
+		90SM01022F1000040097F387 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 90BC22AC2EBC6C1D0072B44A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 90SM01042F1000040097F387;
+			remoteInfo = DrivetekConnectShareMac;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -91,10 +99,11 @@
 		};
 		90D191372EC9260400912E68 /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 12;
+			buildActionMask = 2147483647;
 			dstPath = "";
 			dstSubfolderSpec = 13;
 			files = (
+				90SM01012F1000040097F387 /* DrivetekConnectShareMac.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -121,6 +130,7 @@
 		90D197392EC96BEC00912E68 /* sa.drivetek.connect.PacketTunnel.systemextension */ = {isa = PBXFileReference; explicitFileType = "wrapper.system-extension"; includeInIndex = 0; path = sa.drivetek.connect.PacketTunnel.systemextension; sourceTree = BUILT_PRODUCTS_DIR; };
 		90LA01002F1000010097F387 /* DrivetekConnectLiveActivity.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DrivetekConnectLiveActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		90SE01002F1000030097F387 /* DrivetekConnectShareiOS.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DrivetekConnectShareiOS.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		90SM01002F1000040097F387 /* DrivetekConnectShareMac.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DrivetekConnectShareMac.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -141,6 +151,7 @@
 				iOS/UI/Settings/SettingsView.swift,
 				iOS/UI/StatusView.swift,
 				macOS/Info.plist,
+				Shared/Drop/DropShareModel.swift,
 				Shared/LiveActivity/DrivetekConnectVPNAttributes.swift,
 				Shared/LiveActivity/ToggleDrivetekConnectVPNControlIntent.swift,
 				Shared/LiveActivity/VPNLiveActivityManager.swift,
@@ -268,9 +279,26 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Shared/Drop/DropClient.swift,
+				Shared/Drop/DropShareModel.swift,
 				Shared/Drop/DropShareStore.swift,
 			);
 			target = 90SE01042F1000030097F387 /* DrivetekConnectShareiOS */;
+		};
+		90SM010C2F1000040097F387 /* Exceptions for "DrivetekConnectShareMac" folder in "DrivetekConnectShareMac" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 90SM01042F1000040097F387 /* DrivetekConnectShareMac */;
+		};
+		90SM010D2F1000040097F387 /* Exceptions for "DrivetekConnect" folder in "DrivetekConnectShareMac" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Shared/Drop/DropClient.swift,
+				Shared/Drop/DropShareModel.swift,
+				Shared/Drop/DropShareStore.swift,
+			);
+			target = 90SM01042F1000040097F387 /* DrivetekConnectShareMac */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -296,6 +324,7 @@
 				90PT010E2F1000020097F387 /* Exceptions for "DrivetekConnect" folder in "PacketTunneliOS" target */,
 				90LA010D2F1000010097F387 /* Exceptions for "DrivetekConnect" folder in "DrivetekConnectLiveActivity" target */,
 				90SE010D2F1000030097F387 /* Exceptions for "DrivetekConnect" folder in "DrivetekConnectShareiOS" target */,
+				90SM010D2F1000040097F387 /* Exceptions for "DrivetekConnect" folder in "DrivetekConnectShareMac" target */,
 			);
 			path = DrivetekConnect;
 			sourceTree = "<group>";
@@ -324,6 +353,14 @@
 				90SE010C2F1000030097F387 /* Exceptions for "DrivetekConnectShareiOS" folder in "DrivetekConnectShareiOS" target */,
 			);
 			path = DrivetekConnectShareiOS;
+			sourceTree = "<group>";
+		};
+		90SM010B2F1000040097F387 /* DrivetekConnectShareMac */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				90SM010C2F1000040097F387 /* Exceptions for "DrivetekConnectShareMac" folder in "DrivetekConnectShareMac" target */,
+			);
+			path = DrivetekConnectShareMac;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -374,6 +411,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		90SM01062F1000040097F387 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -384,6 +428,7 @@
 				90D1973B2EC96BEC00912E68 /* PacketTunnel */,
 				90LA010B2F1000010097F387 /* DrivetekConnectLiveActivity */,
 				90SE010B2F1000030097F387 /* DrivetekConnectShareiOS */,
+				90SM010B2F1000040097F387 /* DrivetekConnectShareMac */,
 				90D191192EC9248100912E68 /* Frameworks */,
 				90BC22B52EBC6C1D0072B44A /* Products */,
 			);
@@ -398,6 +443,7 @@
 				907A6C7C2F05AE620097F387 /* PacketTunneliOS.appex */,
 				90LA01002F1000010097F387 /* DrivetekConnectLiveActivity.appex */,
 				90SE01002F1000030097F387 /* DrivetekConnectShareiOS.appex */,
+				90SM01002F1000040097F387 /* DrivetekConnectShareMac.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -474,6 +520,7 @@
 				90D191DD2EC9299600912E68 /* PBXTargetDependency */,
 				90D192ED2EC92BEE00912E68 /* PBXTargetDependency */,
 				90D197432EC96BEC00912E68 /* PBXTargetDependency */,
+				90SM01032F1000040097F387 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				90BC22B62EBC6C1D0072B44A /* DrivetekConnect */,
@@ -552,6 +599,28 @@
 			productReference = 90SE01002F1000030097F387 /* DrivetekConnectShareiOS.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		90SM01042F1000040097F387 /* DrivetekConnectShareMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 90SM01082F1000040097F387 /* Build configuration list for PBXNativeTarget "DrivetekConnectShareMac" */;
+			buildPhases = (
+				90SM01052F1000040097F387 /* Sources */,
+				90SM01062F1000040097F387 /* Frameworks */,
+				90SM01072F1000040097F387 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				90SM010B2F1000040097F387 /* DrivetekConnectShareMac */,
+			);
+			name = DrivetekConnectShareMac;
+			packageProductDependencies = (
+			);
+			productName = DrivetekConnectShareMac;
+			productReference = 90SM01002F1000040097F387 /* DrivetekConnectShareMac.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -580,6 +649,9 @@
 					90SE01042F1000030097F387 = {
 						CreatedOnToolsVersion = 27.2;
 					};
+					90SM01042F1000040097F387 = {
+						CreatedOnToolsVersion = 27.3;
+					};
 				};
 			};
 			buildConfigurationList = 90BC22AF2EBC6C1D0072B44A /* Build configuration list for PBXProject "DrivetekConnect" */;
@@ -605,6 +677,7 @@
 				907A6C7B2F05AE620097F387 /* PacketTunneliOS */,
 				90LA01042F1000010097F387 /* DrivetekConnectLiveActivity */,
 				90SE01042F1000030097F387 /* DrivetekConnectShareiOS */,
+				90SM01042F1000040097F387 /* DrivetekConnectShareMac */,
 			);
 		};
 /* End PBXProject section */
@@ -646,6 +719,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		90SE01072F1000030097F387 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		90SM01072F1000040097F387 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -697,6 +777,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		90SM01052F1000040097F387 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -739,6 +826,11 @@
 			isa = PBXTargetDependency;
 			target = 90SE01042F1000030097F387 /* DrivetekConnectShareiOS */;
 			targetProxy = 90SE01022F1000030097F387 /* PBXContainerItemProxy */;
+		};
+		90SM01032F1000040097F387 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 90SM01042F1000040097F387 /* DrivetekConnectShareMac */;
+			targetProxy = 90SM01022F1000040097F387 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1459,6 +1551,90 @@
 			};
 			name = Release;
 		};
+		90SM01092F1000040097F387 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = DrivetekConnectShareMac/DrivetekConnectShareMac.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Developer ID Application";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1060000;
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_TEAM = "";
+				"DEVELOPMENT_TEAM[sdk=macosx*]" = 8747CCQ38T;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = DrivetekConnectShareMac/Info.plist;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				DRIVETEK_UPSTREAM_VERSION = 0.16.2;
+				MARKETING_VERSION = 1.6;
+				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.Share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = "Drivetek Connect Share Developer ID";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		90SM010A2F1000040097F387 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = DrivetekConnectShareMac/DrivetekConnectShareMac.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Developer ID Application";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1060000;
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_TEAM = "";
+				"DEVELOPMENT_TEAM[sdk=macosx*]" = 8747CCQ38T;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = DrivetekConnectShareMac/Info.plist;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				DRIVETEK_UPSTREAM_VERSION = 0.16.2;
+				MARKETING_VERSION = 1.6;
+				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.Share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = "Drivetek Connect Share Developer ID";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1521,6 +1697,15 @@
 			buildConfigurations = (
 				90SE01092F1000030097F387 /* Debug */,
 				90SE010A2F1000030097F387 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		90SM01082F1000040097F387 /* Build configuration list for PBXNativeTarget "DrivetekConnectShareMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				90SM01092F1000040097F387 /* Debug */,
+				90SM010A2F1000040097F387 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
