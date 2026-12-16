@@ -1,0 +1,3 @@
+- **Drop in the Share menu.** Share files from Finder or any app with Share → Drivetek Connect, then pick the device to send them to. If it isn't listed, turn it on in System Settings → General → Login Items & Extensions → Sharing (on macOS 14: Privacy & Security → Extensions → Sharing).
+- **Stays connected through updates.** If the tunnel was connected when an update installs, Drivetek Connect connects again after it restarts.
+- Updates now list what changed, like this.

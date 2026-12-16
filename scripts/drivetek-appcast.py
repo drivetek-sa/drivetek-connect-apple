@@ -6,11 +6,16 @@ sparkle:version, puts the new item first and writes the result. The
 signature and length come from Sparkle's sign_update, which prints
 `sparkle:edSignature="..." length="..."`.
 
+--release-notes-file is a short Markdown list of the changes (headings,
+paragraphs, "- " items, `code` and **bold**). It goes into the item's
+<description> as HTML, which Sparkle shows in the update prompt.
+
 Used by .github/workflows/drivetek-macos-release.yml.
 """
 
 import argparse
 import email.utils
+import html
 import os
 import re
 import sys
@@ -35,6 +40,45 @@ def new_appcast(title, link):
     return ET.ElementTree(rss)
 
 
+def inline(text):
+    text = html.escape(text, quote=False)
+    text = re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
+    return re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", text)
+
+
+def notes_html(markdown):
+    """Turns the small Markdown subset release notes use into HTML."""
+    out, para, items = [], [], []
+
+    def flush():
+        if para:
+            out.append(f"<p>{inline(' '.join(para))}</p>")
+            para.clear()
+        if items:
+            out.append("<ul>" + "".join(f"<li>{inline(i)}</li>" for i in items) + "</ul>")
+            items.clear()
+
+    for raw in markdown.splitlines():
+        line = raw.strip()
+        if not line:
+            flush()
+        elif line.startswith("#"):
+            flush()
+            out.append(f"<h3>{inline(line.lstrip('#').strip())}</h3>")
+        elif line.startswith(("- ", "* ")):
+            if para:
+                flush()
+            items.append(line[2:].strip())
+        elif items and raw[:1].isspace():
+            items[-1] += " " + line  # a wrapped list item
+        else:
+            if items:
+                flush()
+            para.append(line)
+    flush()
+    return "\n".join(out)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--appcast", required=True, help="appcast.xml to update (created if missing)")
@@ -44,6 +88,7 @@ def main():
     p.add_argument("--short-version", required=True, help="CFBundleShortVersionString")
     p.add_argument("--minimum-system-version", required=True)
     p.add_argument("--release-notes", required=True, help="URL of the release notes page")
+    p.add_argument("--release-notes-file", help="Markdown list of the changes, shown in the update prompt")
     p.add_argument("--title", default="Drivetek Connect")
     p.add_argument("--link", required=True, help="channel link")
     args = p.parse_args()
@@ -71,6 +116,9 @@ def main():
     ET.SubElement(item, sparkle("version")).text = args.version
     ET.SubElement(item, sparkle("shortVersionString")).text = args.short_version
     ET.SubElement(item, sparkle("minimumSystemVersion")).text = args.minimum_system_version
+    if args.release_notes_file:
+        with open(args.release_notes_file, encoding="utf-8") as f:
+            ET.SubElement(item, "description").text = notes_html(f.read())
     ET.SubElement(item, sparkle("fullReleaseNotesLink")).text = args.release_notes
     ET.SubElement(item, "enclosure", {
         "url": args.url,

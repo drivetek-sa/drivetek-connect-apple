@@ -365,6 +365,19 @@ on `gh-pages` (`scripts/drivetek-appcast.py`). A manual run with "publish to
 the update channel" off makes a prerelease and leaves the appcast alone. It stops at the first step
 if a secret is missing, since an unsigned system-extension app cannot run.
 
+Before tagging, commit `release-notes/mac-X.Y.md`, a short Markdown list of
+what changed ("- " items, `**bold**`, `` `code` ``). It heads the GitHub release, and the
+appcast item carries it as HTML in `<description>`, which Sparkle shows in the
+update prompt. A release to the update channel stops without it. Until 1.7 the
+appcast had only a link to the GitHub release, so the prompt showed no changes.
+
+After an update the new app replaces the packet tunnel system extension at
+launch, which stops the tunnel the old one ran. `TunnelManager` notes whether
+the tunnel was up before that refresh and, when the extension really changed
+version, connects again once the old tunnel is down and the account has loaded
+(`reconnectAfterExtensionReplacement`). Quitting from the menu disconnects
+first, so an update installed on quit doesn't reconnect.
+
 ```sh
 git tag dtc-mac-1.0 && git push origin dtc-mac-1.0
 ```

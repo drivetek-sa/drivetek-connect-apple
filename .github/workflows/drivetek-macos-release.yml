@@ -9,6 +9,10 @@
 # notarized, so the job stops at the start when
 # any signing secret is missing. DRIVETEK.md says how to export them.
 #
+# Before tagging, commit release-notes/mac-X.Y.md: a short Markdown list of
+# the changes. The GitHub release and Sparkle's update prompt show it, and a
+# release to the update channel stops without it.
+#
 # Output: a notarized DMG on the GitHub release for the tag, signed for
 # Sparkle with SPARKLE_ED_PRIVATE_KEY, and (unless a manual run turns it off)
 # the appcast at
@@ -113,6 +117,19 @@ jobs:
         with:
           ref: ${{ env.TAG }}
           fetch-depth: 0
+
+      - name: Check the release notes
+        run: |
+          set -euo pipefail
+          # Sparkle's update prompt shows these, so a release to the update
+          # channel needs them; a prerelease may go without.
+          notes="release-notes/mac-$VERSION.md"
+          if [ -s "$notes" ]; then
+            echo "NOTES_FILE=$notes" >> "$GITHUB_ENV"
+          elif [ "$PRERELEASE" = false ]; then
+            echo "::error::$notes is missing. Write the changes users will see in the update prompt (a short Markdown list) and commit it before tagging."
+            exit 1
+          fi
 
       - uses: actions/setup-go@v7
         with:
@@ -322,9 +339,14 @@ jobs:
           else
             prerelease=""
             [ "$PRERELEASE" = true ] && prerelease="--prerelease"
+            body="$RUNNER_TEMP/release-notes.md"
+            {
+              if [ -n "${NOTES_FILE:-}" ]; then cat "$NOTES_FILE"; echo; fi
+              echo "Drivetek Connect $DISPLAY_VERSION for macOS (build $BUILD_NUMBER), signed with Developer ID and notarized. Installed copies update themselves through Sparkle. Source (AGPL-3.0): https://github.com/$GITHUB_REPOSITORY."
+            } > "$body"
             gh release create "$TAG" "dist/$DMG_NAME" --verify-tag $prerelease \
               --title "$APP_NAME $DISPLAY_VERSION for macOS" \
-              --notes "Drivetek Connect $DISPLAY_VERSION for macOS (build $BUILD_NUMBER), signed with Developer ID and notarized. Installed copies update themselves through Sparkle. Source (AGPL-3.0): https://github.com/$GITHUB_REPOSITORY."
+              --notes-file "$body"
           fi
 
       - name: Publish the appcast to gh-pages
@@ -352,6 +374,7 @@ jobs:
             --short-version "$DISPLAY_VERSION" \
             --minimum-system-version "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$APP_PATH/Contents/Info.plist")" \
             --release-notes "https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" \
+            ${NOTES_FILE:+--release-notes-file "$NOTES_FILE"} \
             --link "$PAGES_URL/mac-client/appcast.xml"
           cd "$pages"
           git add -A

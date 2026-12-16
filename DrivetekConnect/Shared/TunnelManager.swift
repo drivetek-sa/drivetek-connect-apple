@@ -56,6 +56,9 @@ class TunnelManager: NSObject, ObservableObject {
     #if os(macOS)
         private var systemExtensionRequest: OSSystemExtensionRequest?
         private var systemExtensionInstallContinuation: CheckedContinuation<Bool, Error>?
+        /// Set when an activation request swapped in a different build of the packet
+        /// tunnel, which stops the tunnel the old build was running.
+        private var didReplaceSystemExtension = false
     #endif
 
     // Version tracking for extension updates
@@ -193,9 +196,16 @@ class TunnelManager: NSObject, ObservableObject {
                 // (or taps Connect). Only update status if a configuration already exists,
                 // to avoid showing system prompts on launch.
                 if await hasRegisteredExtension() {
+                    // After an update the refresh below replaces the system extension,
+                    // and macOS stops the tunnel the old one ran. Note whether it was
+                    // up first so it can come back.
+                    let wasRunning = await isTunnelRunningBeforeRefresh()
                     await refreshInstalledSystemExtensionOnLaunch()
                     await ensureExtensionRegistered()
                     await updateConnectionStatus()
+                    if wasRunning && didReplaceSystemExtension {
+                        await reconnectAfterExtensionReplacement()
+                    }
                 } else {
                     await MainActor.run {
                         self.isNEConnected = false
@@ -458,6 +468,71 @@ class TunnelManager: NSObject, ObservableObject {
                     "System extension refresh on launch did not complete successfully",
                     log: logger, type: .error)
             }
+        }
+
+        /// Whether the tunnel is up before the launch refresh. Asks the tunnel's
+        /// socket too, because a freshly loaded manager can report the connection
+        /// as down until NetworkExtension catches up.
+        private func isTunnelRunningBeforeRefresh() async -> Bool {
+            if let managers = try? await NETunnelProviderManager.loadAllFromPreferences(),
+                let manager = managers.first(where: {
+                    ($0.protocolConfiguration as? NETunnelProviderProtocol)?
+                        .providerBundleIdentifier == bundleIdentifier
+                })
+            {
+                switch manager.connection.status {
+                case .connected, .connecting, .reasserting:
+                    return true
+                default:
+                    break
+                }
+            }
+            return await socketManager.isRunning()
+        }
+
+        /// An update replaced the packet tunnel while it was running, and macOS
+        /// stopped it. Connect again once the old tunnel is down and the account
+        /// and organization have loaded, unless the user connected meanwhile.
+        private func reconnectAfterExtensionReplacement() async {
+            os_log(
+                "Packet tunnel was replaced while connected; reconnecting after the update",
+                log: logger, type: .info)
+
+            // Wait up to 20 s for macOS to stop the old tunnel. If it stays up,
+            // there is nothing to do.
+            var stopped = false
+            for _ in 0..<40 {
+                let vpnStatus = tunnelManager?.connection.status ?? .invalid
+                if vpnStatus == .disconnected || vpnStatus == .invalid {
+                    stopped = true
+                    break
+                }
+                try? await Task.sleep(nanoseconds: 500_000_000)
+            }
+            guard stopped else {
+                os_log("Tunnel stayed up after the replacement", log: logger, type: .info)
+                return
+            }
+
+            // The menu bar label signs in at launch; give it up to 30 s.
+            for _ in 0..<60 {
+                if !authManager.isInitializing, authManager.currentOrg != nil,
+                    accountManager.activeAccount != nil
+                {
+                    break
+                }
+                try? await Task.sleep(nanoseconds: 500_000_000)
+            }
+            guard authManager.currentOrg != nil, accountManager.activeAccount != nil else {
+                os_log(
+                    "Not reconnecting after the update: no signed-in organization",
+                    log: logger, type: .error)
+                return
+            }
+
+            await updateConnectionStatus()
+            guard status == .disconnected, !isNEConnected else { return }
+            await connect()
         }
     #endif
 
@@ -1706,7 +1781,14 @@ class TunnelManager: NSObject, ObservableObject {
             actionForReplacingExtension existing: OSSystemExtensionProperties,
             withExtension newExtension: OSSystemExtensionProperties
         ) -> OSSystemExtensionRequest.ReplacementAction {
-            os_log("System extension replacement requested, replacing...", log: logger, type: .info)
+            os_log(
+                "System extension replacement requested (%{public}@ -> %{public}@), replacing...",
+                log: logger, type: .info, existing.bundleVersion, newExtension.bundleVersion)
+            if existing.bundleVersion != newExtension.bundleVersion
+                || existing.bundleShortVersion != newExtension.bundleShortVersion
+            {
+                didReplaceSystemExtension = true
+            }
             // Always replace the existing extension with the new version
             return .replace
         }
