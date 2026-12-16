@@ -71,3 +71,4 @@ GoogleService-Info.plist
 DrivetekConnectGo/libdrivetekconnect*.a
 DrivetekConnectGo/libdrivetekconnect*.h
 wireguard-apple/
+__pycache__/

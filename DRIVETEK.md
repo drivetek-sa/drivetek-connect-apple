@@ -211,15 +211,20 @@ A manual dry run builds the branch it runs from (the tag only sets the version
 and needn't exist), keeps the IPA as an artifact of the run and publishes
 nothing.
 
-### TestFlight (internal testing)
+### TestFlight
 
 With the repository variable `IOS_TESTFLIGHT` set to `true`, a release also
-exports the archive for App Store Connect and uploads it, marked for internal
-testing only (`testFlightInternalTestingOnly`). Internal builds skip App
-Review, so guideline 5.4 (VPN apps only from developers enrolled as an
-organization) doesn't apply to them; external testing and the App Store go
-through review. The team's internal testers (up to 100 App Store Connect users) install
-it with the TestFlight app on any iPhone, without registering the device.
+exports the archive for App Store Connect and uploads it. The team's internal
+testers (up to 100 App Store Connect users) install it with the TestFlight
+app on any iPhone, without registering the device; internal testing has no
+review. An external group (testers by email or a public link) gets a build
+only after Beta App Review, where guideline 5.4 (VPN apps only from
+developers enrolled as an organization) applies.
+
+- Through 1.7 build 1070001 the upload was marked internal-only
+  (`testFlightInternalTestingOnly`), which App Store Connect records as the
+  build's `INTERNAL_ONLY` audience: such a build can never join an external
+  group. From 1070002 builds go up without it, for an external group.
 
 - Xcode's automatic signing makes the cloud-managed Apple Distribution
   certificate and the App Store profiles for the app and its three extensions.

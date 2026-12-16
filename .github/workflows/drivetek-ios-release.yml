@@ -15,11 +15,10 @@
 # iPhones registered on the team when it was built (Venus). No certificate is
 # stored here.
 #
-# TestFlight (internal testing only): when the repository variable
-# IOS_TESTFLIGHT is "true", the same archive is also exported for App Store
-# Connect and uploaded, marked for internal testing, so it skips App Review
-# and reaches the team's internal testers through the TestFlight app; the step
-# waits for App Store Connect to process it and fails if Apple rejects it. Xcode's
+# TestFlight: when the repository variable IOS_TESTFLIGHT is "true", the same
+# archive is also exported for App Store Connect and uploaded. The team's
+# internal testers get it through the TestFlight app with no review; an
+# external group can get it too, after Beta App Review. The step waits for App Store Connect to process it and fails if Apple rejects it. Xcode's
 # automatic signing makes the cloud-managed distribution certificate and the
 # App Store profiles, which needs a key with the Admin role (or App Manager
 # with access to cloud-managed distribution certificates). It needs the App
@@ -275,7 +274,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           echo "DEVICES=$devices" >> "$GITHUB_ENV"
 
-      - name: Upload to TestFlight (internal testing)
+      - name: Upload to TestFlight
         if: env.TESTFLIGHT == 'true'
         run: |
           set -euo pipefail
@@ -285,7 +284,6 @@ jobs:
             -c "Add :teamID string $TEAM_ID" \
             -c "Add :signingStyle string automatic" \
             -c "Add :manageAppVersionAndBuildNumber bool false" \
-            -c "Add :testFlightInternalTestingOnly bool true" \
             -c "Add :uploadSymbols bool true" \
             "$plist"
           started=$(date +%s)
@@ -305,7 +303,7 @@ jobs:
             --bundle-id sa.drivetek.connect.ios --build "$BUILD_NUMBER" --since "$started" --timeout 2700 \
             || status=$?
           case $status in
-            0) echo "In TestFlight for internal testing: App Store Connect processed build $BUILD_NUMBER." ;;
+            0) echo "In TestFlight: App Store Connect processed build $BUILD_NUMBER." ;;
             2) echo "Uploaded to TestFlight: App Store Connect was still processing build $BUILD_NUMBER when the run moved on; check TestFlight." ;;
             *) exit "$status" ;;
           esac >> "$GITHUB_STEP_SUMMARY"
