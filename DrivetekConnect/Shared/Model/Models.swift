@@ -111,6 +111,10 @@ struct ClientSettings: Codable, Hashable {
     var exitNodeTakesPrecedence: Bool?
     var exitNodeSiteResourceId: Int?
     var exitNodeLocked: Bool?
+    /// Drivetek's server only (a stock server never sends them): true, with a reason, when the
+    /// locked node can't be used. See `ExitNodeLockProblem`.
+    var exitNodeLockUnavailable: Bool?
+    var exitNodeLockUnavailableReason: String?
     var matchDomains: [String]?
     var preferLocalRoutes: Bool?
 
@@ -127,6 +131,155 @@ struct ClientSettings: Codable, Hashable {
 
 struct MyClientSettingsResponse: Codable {
     let settings: ClientSettings?
+}
+
+// MARK: - Exit node lock
+
+/// Why the exit node an organization locks can't be used. The tunnel must not come up (or must
+/// come down) rather than route without it: a lock fails closed.
+enum ExitNodeLockProblem: Equatable {
+    /// The server says so (`exitNodeLockUnavailable`). `reason` is its code: `notGateway`,
+    /// `disabled`, `noSites`, `noAccess`, a code added later, or nil.
+    case unavailable(reason: String?)
+    /// The node isn't among the exit nodes the server lists for this device (enabled, with a
+    /// site, and allowed): it changed after the settings were fetched, or a stock server that
+    /// never sends `exitNodeLockUnavailable` locks a node this device can't use.
+    case notListed
+    /// The exit node list couldn't be fetched, and the last one fetched doesn't have the node.
+    case lookupFailed
+    /// Connected, but olm stopped routing through the node and it couldn't be selected again.
+    case notInUse
+
+    /// Title of the alert or notification that shows `message`.
+    static let title = "Exit Node Unavailable"
+
+    /// What the user is told. The app has no string catalog yet; this is its English text, as
+    /// elsewhere.
+    var message: String {
+        switch self {
+        case .unavailable(let reason):
+            switch reason {
+            case "notGateway":
+                return "Your organization requires an exit node that is no longer set up as one, so Drivetek Connect won't connect. Ask your administrator."
+            case "disabled":
+                return "Your organization requires an exit node that is disabled, so Drivetek Connect won't connect. Ask your administrator."
+            case "noSites":
+                return "Your organization requires an exit node that has no site, so Drivetek Connect won't connect. Ask your administrator."
+            case "noAccess":
+                return "Your organization requires an exit node you don't have access to, so Drivetek Connect won't connect. Ask your administrator."
+            default:
+                return "Your organization requires an exit node that is unavailable, so Drivetek Connect won't connect. Ask your administrator."
+            }
+        case .notListed:
+            return "Your organization requires an exit node this device can't use, so Drivetek Connect won't connect. Ask your administrator."
+        case .lookupFailed:
+            return "Couldn't look up the exit node your organization requires, so Drivetek Connect won't connect. Check your connection and try again."
+        case .notInUse:
+            return "Traffic stopped going through the exit node your organization requires, so Drivetek Connect disconnected. Connect again, or ask your administrator."
+        }
+    }
+
+    /// The problem the server's settings report on their own, before any lookup: a lock it says
+    /// is unavailable, or a lock without a node (malformed; refused as well rather than run
+    /// unlocked).
+    static func from(_ server: ClientSettings?) -> ExitNodeLockProblem? {
+        guard let server, server.exitNodeLocked == true else { return nil }
+        if server.exitNodeLockUnavailable == true {
+            return .unavailable(reason: server.exitNodeLockUnavailableReason)
+        }
+        if server.exitNodeSiteResourceId == nil { return .unavailable(reason: nil) }
+        return nil
+    }
+}
+
+/// What to do about the exit node when connecting.
+enum ExitNodePlan: Equatable {
+    /// Route all traffic through this node.
+    case use(SiteResource)
+    /// Connect without an exit node.
+    case noExitNode
+    /// Don't connect: the org locks an exit node that can't be used.
+    case refuse(ExitNodeLockProblem)
+
+    /// The exit node an org connects with: one the server locks always wins; next the user's
+    /// own selection, then the org's section of drivetek-connect.json, and last the server's
+    /// default.
+    static func preferredNode(server: ClientSettings?, saved: Int?, orgNode: Int?) -> Int? {
+        server?.lockedExitNode ?? saved ?? orgNode ?? server?.exitNodeSiteResourceId
+    }
+
+    /// Whether `decide` needs the org's exit node list.
+    static func needsList(server: ClientSettings?, saved: Int?, orgNode: Int?) -> Bool {
+        ExitNodeLockProblem.from(server) == nil
+            && preferredNode(server: server, saved: saved, orgNode: orgNode) != nil
+    }
+
+    /// Decides the exit node to connect with. `gateways` is the org's exit node list
+    /// (`listGatewayResources`, which keeps only enabled ones with sites), or nil when it
+    /// couldn't be fetched.
+    ///
+    /// A locked node is the only one used: when the server reports it unavailable, when it
+    /// isn't listed, or when there is no list, the plan is to refuse. Neither the user's saved
+    /// choice, the org's drivetek-connect.json section nor "no exit node" can stand in for it.
+    /// Without a lock a node that can't be found is skipped, as before.
+    static func decide(
+        server: ClientSettings?, saved: Int?, orgNode: Int?, gateways: [SiteResource]?
+    ) -> ExitNodePlan {
+        if let problem = ExitNodeLockProblem.from(server) { return .refuse(problem) }
+
+        if let locked = server?.lockedExitNode {
+            guard let gateways else { return .refuse(.lookupFailed) }
+            guard
+                let gateway = gateways.first(where: {
+                    $0.siteResourceId == locked && $0.enabled && !$0.siteIds.isEmpty
+                })
+            else { return .refuse(.notListed) }
+            return .use(gateway)
+        }
+
+        guard let resourceId = preferredNode(server: server, saved: saved, orgNode: orgNode),
+            let gateway = gateways?.first(where: { $0.siteResourceId == resourceId })
+        else { return .noExitNode }
+        return .use(gateway)
+    }
+}
+
+/// Notices when olm, while connected, isn't routing through the locked exit node: the server
+/// cleared the gateway (it pushes that when a node is disabled, loses its sites or access), or
+/// olm couldn't establish it at connect. `gracePeriod` covers the moment between olm
+/// registering and applying the gateway.
+struct LockedGatewayWatch {
+    static let defaultGracePeriod: TimeInterval = 10
+
+    var gracePeriod: TimeInterval = LockedGatewayWatch.defaultGracePeriod
+    private var missingSince: TimeInterval?
+
+    /// Records one status poll (`now` in seconds, e.g. `ProcessInfo.systemUptime`). Returns
+    /// true, once, when `lockedId` has been locked and not in use for `gracePeriod`; it then
+    /// starts over.
+    mutating func observe(
+        now: TimeInterval, live: Bool, lockedId: Int?, gatewayActive: Bool, gatewayId: Int?
+    ) -> Bool {
+        guard live, let lockedId, !(gatewayActive && gatewayId == lockedId) else {
+            missingSince = nil
+            return false
+        }
+        let since = missingSince ?? now
+        missingSince = since
+        guard now - since >= gracePeriod else { return false }
+        missingSince = nil
+        return true
+    }
+
+    mutating func reset() {
+        missingSince = nil
+    }
+}
+
+/// Thrown while building the tunnel's options when the org locks an exit node that can't be
+/// used.
+struct ExitNodeLockError: Error {
+    let problem: ExitNodeLockProblem
 }
 
 /// Where a change to a setting that can differ per org is saved.
