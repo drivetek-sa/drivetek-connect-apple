@@ -825,6 +825,12 @@ class TunnelManager: NSObject, ObservableObject {
         }
 
         tunnelOptions["orgId"] = currentOrg.orgId as NSString
+        // For the extension's own client settings fetches (ExitNodeLockGuard), which use the
+        // session token above.
+        let sessionCookieName = configManager.getSessionCookieName()
+        if !sessionCookieName.isEmpty {
+            tunnelOptions[ExitNodeLockOptions.sessionCookieNameKey] = sessionCookieName as NSString
+        }
 
         // Re-apply the exit node, if any, as the tunnel comes up. An org's locked exit node
         // that can't be used stops here, so no start config without it is built or saved.
@@ -832,6 +838,13 @@ class TunnelManager: NSObject, ObservableObject {
         case .use(let gateway):
             tunnelOptions["gatewaySiteResourceId"] = NSNumber(value: gateway.siteResourceId)
             tunnelOptions["gatewaySiteIds"] = gateway.siteIds.map { NSNumber(value: $0) } as NSArray
+            // The extension enforces a lock itself (ExitNodeLockGuard), also when the app
+            // isn't running: it routes everything into the tunnel and reselects this node.
+            let server = accountManager.getServerSettings(
+                userId: activeAccount.userId, orgId: currentOrg.orgId)
+            if server?.lockedExitNode == gateway.siteResourceId {
+                tunnelOptions[ExitNodeLockOptions.lockedKey] = NSNumber(value: true)
+            }
         case .noExitNode:
             break
         case .refuse(let problem):

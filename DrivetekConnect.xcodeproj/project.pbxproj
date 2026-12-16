@@ -201,6 +201,7 @@
 				Shared/LiveActivity/VPNWidgetStatusStore.swift,
 				Shared/Logging/LogStore.swift,
 				Shared/Logging/DrivetekConnectLog.swift,
+				Shared/Model/ExitNodeLockEnforcement.swift,
 				Shared/Model/Models.swift,
 				Shared/OLMStatusManager.swift,
 				Shared/OnboardingStateManager.swift,
@@ -221,7 +222,9 @@
 		907A6C912F05AF920097F387 /* Exceptions for "PacketTunnel" folder in "PacketTunneliOS" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				Shared/ExitNodeLockGuard.swift,
 				Shared/GoLoggerBridge.m,
+				Shared/LockedTunnelRoutes.swift,
 				Shared/NetworkTransitionMonitor.swift,
 				Shared/PacketTunnelProvider.swift,
 				Shared/SocketPath.swift,
@@ -258,6 +261,7 @@
 			membershipExceptions = (
 				Shared/LiveActivity/VPNWidgetStatusStore.swift,
 				Shared/Logging/DrivetekConnectLog.swift,
+				Shared/Model/ExitNodeLockEnforcement.swift,
 			);
 			target = 907A6C7B2F05AE620097F387 /* PacketTunneliOS */;
 		};
@@ -265,6 +269,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Shared/Logging/DrivetekConnectLog.swift,
+				Shared/Model/ExitNodeLockEnforcement.swift,
 			);
 			target = 90D197382EC96BEC00912E68 /* PacketTunnel */;
 		};
