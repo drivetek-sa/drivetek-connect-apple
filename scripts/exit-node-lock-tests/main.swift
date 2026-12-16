@@ -1,8 +1,11 @@
-// Tests for the exit node lock decisions in DrivetekConnect/Shared/Model/Models.swift
-// (ExitNodeLockProblem, ExitNodePlan, LockedGatewayWatch). The project has no XCTest target, so
-// scripts/test-exit-node-lock.sh compiles this file with Models.swift and runs it on a Mac.
+// Tests for the exit node lock decisions: ExitNodePlan in DrivetekConnect/Shared/Model/Models.swift,
+// ExitNodeLockProblem, LockedGatewayWatch and the tunnel extension's ExitNodeLockEnforcer in
+// DrivetekConnect/Shared/Model/ExitNodeLockEnforcement.swift, and the forced routes in
+// PacketTunnel/Shared/LockedTunnelRoutes.swift. The project has no XCTest target, so
+// scripts/test-exit-node-lock.sh compiles this file with those and runs it on a Mac.
 
 import Foundation
+import NetworkExtension
 
 var failures = 0
 
@@ -134,6 +137,251 @@ _ = again.observe(now: 0, live: true, lockedId: 10, gatewayActive: false, gatewa
 _ = again.observe(now: 9, live: true, lockedId: 10, gatewayActive: true, gatewayId: 10)
 check(!again.observe(now: 15, live: true, lockedId: 10, gatewayActive: false, gatewayId: nil), "starts over")
 check(again.observe(now: 25, live: true, lockedId: 10, gatewayActive: false, gatewayId: nil), "fires again")
+
+// MARK: - The extension: forced routes (LockedTunnelRoutes)
+
+let blocking = LockedTunnelRoutes.blockingSettings()
+check(LockedTunnelRoutes.routesEverything(blocking), "blocking settings route everything")
+check(blocking.dnsSettings == nil, "blocking settings carry no DNS")
+check(
+    blocking.ipv4Settings.map(LockedTunnelRoutes.isPlaceholder) == true
+        && blocking.ipv6Settings.map(LockedTunnelRoutes.isPlaceholder) == true,
+    "blocking settings use the placeholder addresses")
+
+// olm without a gateway: its address and resource routes, no default route, no IPv6.
+let olmSettings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
+let olmIPv4 = NEIPv4Settings(addresses: ["100.90.128.5"], subnetMasks: ["255.255.255.255"])
+olmIPv4.includedRoutes = [NEIPv4Route(destinationAddress: "10.0.0.0", subnetMask: "255.255.0.0")]
+olmIPv4.excludedRoutes = [NEIPv4Route(destinationAddress: "203.0.113.7", subnetMask: "255.255.255.255")]
+olmSettings.ipv4Settings = olmIPv4
+olmSettings.dnsSettings = NEDNSSettings(servers: ["100.96.128.1"])
+check(!LockedTunnelRoutes.routesEverything(olmSettings), "olm without a gateway leaves the default routes out")
+LockedTunnelRoutes.enforce(on: olmSettings)
+check(LockedTunnelRoutes.routesEverything(olmSettings), "locked: both default routes added")
+check(olmSettings.ipv4Settings?.addresses == ["100.90.128.5"], "locked: olm's address kept")
+check(olmSettings.ipv4Settings?.includedRoutes?.count == 2, "locked: olm's resource route kept")
+check(olmSettings.ipv4Settings?.excludedRoutes?.count == 1, "locked: olm's excluded routes kept")
+check(olmSettings.dnsSettings?.servers == ["100.96.128.1"], "locked: olm's DNS kept")
+check(
+    olmSettings.ipv6Settings.map(LockedTunnelRoutes.isPlaceholder) == true,
+    "locked: IPv6 carried by the placeholder address")
+LockedTunnelRoutes.enforce(on: olmSettings)
+check(
+    olmSettings.ipv4Settings?.includedRoutes?.filter(LockedTunnelRoutes.isDefault).count == 1
+        && olmSettings.ipv6Settings?.includedRoutes?.filter(LockedTunnelRoutes.isDefault).count == 1,
+    "enforcing twice adds no second default route")
+
+// olm with the gateway active already has the IPv4 default route.
+let gatewaySettings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
+let gatewayIPv4 = NEIPv4Settings(addresses: ["100.90.128.5"], subnetMasks: ["255.255.255.255"])
+gatewayIPv4.includedRoutes = [NEIPv4Route.default()]
+gatewaySettings.ipv4Settings = gatewayIPv4
+LockedTunnelRoutes.enforce(on: gatewaySettings)
+check(
+    gatewaySettings.ipv4Settings?.includedRoutes?.count == 1
+        && LockedTunnelRoutes.routesEverything(gatewaySettings),
+    "gateway active: IPv4 default kept once, IPv6 default added")
+check(!LockedTunnelRoutes.isPlaceholder(olmIPv4), "olm's address is no placeholder")
+
+// MARK: - The extension: decoding the server and olm
+
+func data(_ json: String) -> Data { Data(json.utf8) }
+
+/// The settings decoded, or nil when decoding threw.
+func decodedSettings(_ statusCode: Int, _ json: String) -> ExitNodeLockAPI.Settings?? {
+    do {
+        return .some(try ExitNodeLockAPI.decodeSettings(statusCode: statusCode, data: data(json)))
+    } catch {
+        return .none
+    }
+}
+
+check(
+    decodedSettings(
+        200,
+        #"{"data":{"settings":{"exitNodeLocked":true,"exitNodeSiteResourceId":10,"exitNodeLockUnavailable":true,"exitNodeLockUnavailableReason":"disabled","mtu":1280}},"success":true,"error":false,"message":"ok","status":200}"#)
+        == .some(
+            ExitNodeLockAPI.Settings(
+                exitNodeLocked: true, exitNodeSiteResourceId: 10, exitNodeLockUnavailable: true,
+                exitNodeLockUnavailableReason: "disabled")),
+    "extension decodes the lock fields")
+check(
+    decodedSettings(200, #"{"data":{"settings":null},"success":true}"#) == .some(.none),
+    "no managed settings decode as none")
+check(decodedSettings(404, "not found") == .some(.none), "404 means no managed settings")
+do {
+    _ = try ExitNodeLockAPI.decodeSettings(statusCode: 401, data: data("{}"))
+    check(false, "401 throws")
+} catch {
+    check(error as? ExitNodeLockAPI.Failure == .http(401), "401 throws")
+}
+do {
+    _ = try ExitNodeLockAPI.decodeSettings(
+        statusCode: 200, data: data(#"{"data":null,"success":false,"message":"nope"}"#))
+    check(false, "a failed envelope throws")
+} catch {
+    check(error as? ExitNodeLockAPI.Failure == .rejected("nope"), "a failed envelope throws")
+}
+let page = try? ExitNodeLockAPI.decodeGatewayPage(
+    statusCode: 200,
+    data: data(#"{"data":{"siteResources":[{"siteResourceId":10,"niceId":"a","name":"A","mode":"gateway","enabled":true,"siteIds":[1,2]},{"siteResourceId":11,"niceId":"b","name":"B","mode":"gateway","enabled":false,"siteIds":[3]},{"siteResourceId":12,"niceId":"c","name":"C","mode":"host","enabled":true,"siteIds":[4]},{"siteResourceId":13,"niceId":"d","name":"D","mode":"gateway","enabled":true,"siteIds":[]}]},"success":true}"#))
+check(page?.gateways.map(\.siteResourceId) == [10], "gateway list keeps usable exit nodes only")
+check(page?.isLast == true, "a short page is the last")
+check(
+    ExitNodeLockAPI.baseURL("server.example")?.absoluteString == "https://server.example"
+        && ExitNodeLockAPI.baseURL("https://server.example/")?.absoluteString == "https://server.example",
+    "base URL normalized as APIClient does")
+check(
+    ExitNodeLockAPI.settingsURL(base: URL(string: "https://server.example")!, orgId: "my-org")?
+        .absoluteString == "https://server.example/api/v1/org/my-org/my-client-settings",
+    "settings URL")
+
+let olmStatus = OlmLockStatus.decode(
+    #"{"connected":true,"registered":true,"terminated":false,"orgId":"org1","peers":{"1":{"siteId":1},"7":{"siteId":7}},"gatewayActive":true,"gatewaySiteIds":[1],"gatewaySiteResourceId":10,"networkSettings":{}}"#)
+check(
+    olmStatus == OlmLockStatus(
+        connected: true, registered: true, gatewayActive: true, gatewaySiteResourceId: 10,
+        orgId: "org1", peerSiteIds: [1, 7]),
+    "olm status decodes")
+check(OlmLockStatus.decode("{}")?.live == false, "olm without a tunnel is not live")
+check(
+    OlmLockStatus.decode(#"{"connected":true,"registered":true,"peers":{"3":null}}"#)?.peerSiteIds == [3],
+    "a null peer entry still decodes")
+
+// MARK: - The extension: enforcement (ExitNodeLockEnforcer)
+
+let lockedNode = ExitNodeLockAPI.Gateway(siteResourceId: 10, mode: "gateway", enabled: true, siteIds: [1, 2])
+func status(gateway: Int? = nil, peers: Set<Int> = [1, 2], live: Bool = true) -> OlmLockStatus {
+    OlmLockStatus(
+        connected: live, registered: live, gatewayActive: gateway != nil,
+        gatewaySiteResourceId: gateway, orgId: "org1", peerSiteIds: peers)
+}
+func lockSettings(_ id: Int?, unavailable: Bool? = nil, reason: String? = nil) -> ExitNodeLockAPI.Settings {
+    ExitNodeLockAPI.Settings(
+        exitNodeLocked: true, exitNodeSiteResourceId: id, exitNodeLockUnavailable: unavailable,
+        exitNodeLockUnavailableReason: reason)
+}
+
+// Unlocked: nothing changes.
+var unlockedEnforcer = ExitNodeLockEnforcer(locked: false, siteResourceId: 20, siteIds: [3])
+check(!unlockedEnforcer.blocksOutsideTunnel, "unlocked: no blocking")
+check(unlockedEnforcer.observe(now: 0, status: status()).isEmpty, "unlocked: olm not watched")
+check(unlockedEnforcer.observe(now: 100, status: status()).isEmpty, "unlocked: still nothing later")
+check(
+    unlockedEnforcer.applySettings(ExitNodeLockAPI.Settings(exitNodeLocked: false, exitNodeSiteResourceId: 20)).isEmpty,
+    "unlocked settings change nothing")
+check(unlockedEnforcer.applySettings(nil).isEmpty, "no settings change nothing")
+
+// Locked from the start: blocks before olm is up, quiet while the node is in use.
+var enforcer = ExitNodeLockEnforcer(locked: true, siteResourceId: 10, siteIds: [1, 2], gracePeriod: 10)
+check(enforcer.blocksOutsideTunnel, "locked: blocking from the start")
+check(enforcer.target == ExitNodeLockTarget(siteResourceId: 10, siteIds: [1, 2]), "locked: target from the options")
+check(enforcer.observe(now: 0, status: status(live: false)).isEmpty, "not live: nothing to do")
+check(enforcer.observe(now: 1, status: status(gateway: 10)).isEmpty, "node in use: nothing to do")
+check(enforcer.applySettings(lockSettings(10)).isEmpty, "same lock from the server: nothing to do")
+check(enforcer.nextRefreshInterval == ExitNodeLockEnforcer.refreshInterval, "all well: slow refresh")
+
+// Gateway dropped: grace, then reselect with the sites olm has peers for, and ask the server.
+check(enforcer.observe(now: 2, status: status(peers: [2])).isEmpty, "gateway gone: grace starts")
+check(enforcer.observe(now: 11, status: status(peers: [2])).isEmpty, "still in grace")
+check(
+    enforcer.observe(now: 12, status: status(peers: [2])) == [.select(siteResourceId: 10, siteIds: [2]), .refresh],
+    "after the grace: reselect with connected sites and refresh")
+check(enforcer.selectFinished(succeeded: true).isEmpty, "select succeeded")
+check(enforcer.observe(now: 13, status: status(gateway: 10)).isEmpty, "back in use")
+check(enforcer.problem == nil, "no problem while in use")
+
+// Selecting keeps failing: blocked, the user is told once.
+var failing = ExitNodeLockEnforcer(locked: true, siteResourceId: 10, siteIds: [1, 2], gracePeriod: 10)
+var notified: [ExitNodeLockProblem] = []
+var clock: TimeInterval = 0
+for _ in 0..<ExitNodeLockEnforcer.selectFailuresBeforeNotInUse {
+    _ = failing.observe(now: clock, status: status())
+    clock += 10
+    for action in failing.observe(now: clock, status: status()) {
+        if case .select = action {
+            for result in failing.selectFinished(succeeded: false) {
+                if case .notify(let problem) = result { notified.append(problem) }
+            }
+        }
+    }
+    clock += 1
+}
+check(notified == [.notInUse], "repeated failed selects: blocked as notInUse, notified once")
+check(failing.blocksOutsideTunnel, "still blocking after failed selects")
+check(failing.nextRefreshInterval == ExitNodeLockEnforcer.retryInterval, "blocked: quick refresh")
+check(failing.observe(now: clock, status: status(gateway: 10)).isEmpty && failing.problem == nil, "recovers when in use")
+
+// None of the node's sites are peers: counts as a failed select, no select is tried.
+var noPeers = ExitNodeLockEnforcer(locked: true, siteResourceId: 10, siteIds: [1, 2], gracePeriod: 10)
+_ = noPeers.observe(now: 0, status: status(peers: [5]))
+check(noPeers.observe(now: 10, status: status(peers: [5])) == [.refresh], "no connected site: refresh only")
+
+// The server reports the node unavailable: blocked with its reason, no reselecting.
+var unavailable = ExitNodeLockEnforcer(locked: true, siteResourceId: 10, siteIds: [1, 2], gracePeriod: 10)
+check(
+    unavailable.applySettings(lockSettings(10, unavailable: true, reason: "disabled"))
+        == [.notify(.unavailable(reason: "disabled"))],
+    "unavailable: notify with the reason")
+check(unavailable.blocksOutsideTunnel, "unavailable: still blocking (stays up, no on-demand loop)")
+_ = unavailable.observe(now: 0, status: status())
+check(unavailable.observe(now: 20, status: status()).isEmpty, "unavailable: no reselecting")
+check(
+    unavailable.applySettings(lockSettings(10, unavailable: true, reason: "disabled")).isEmpty,
+    "same reason again: not notified twice")
+check(unavailable.applySettings(lockSettings(10)).isEmpty, "available again")
+check(
+    unavailable.observe(now: 21, status: status()) == [.select(siteResourceId: 10, siteIds: [1, 2]), .refresh],
+    "available again: reselect at once")
+check(
+    ExitNodeLockEnforcer(locked: true, siteResourceId: 10, siteIds: [1])
+        .blocksOutsideTunnel,
+    "locked with a node blocks")
+var lockWithoutNode = ExitNodeLockEnforcer(locked: true, siteResourceId: 10, siteIds: [1])
+check(
+    lockWithoutNode.applySettings(lockSettings(nil)) == [.notify(.unavailable(reason: nil))],
+    "a lock without a node: blocked")
+
+// The lock is lifted: blocking stops.
+var lifted = ExitNodeLockEnforcer(locked: true, siteResourceId: 10, siteIds: [1, 2])
+check(lifted.applySettings(ExitNodeLockAPI.Settings(exitNodeLocked: false)) == [.applyRoutes], "lifted: routes change")
+check(!lifted.blocksOutsideTunnel && lifted.target == nil, "lifted: no blocking, no target")
+check(lifted.observe(now: 100, status: status()).isEmpty, "lifted: olm no longer watched")
+var liftedBy404 = ExitNodeLockEnforcer(locked: true, siteResourceId: 10, siteIds: [1, 2])
+check(liftedBy404.applySettings(nil) == [.applyRoutes], "no managed settings: lifted")
+
+// A lock added while the tunnel runs unlocked: block, look the node up, then select it.
+var added = ExitNodeLockEnforcer(locked: false, siteResourceId: nil, siteIds: [])
+check(
+    added.applySettings(lockSettings(10)) == [.applyRoutes, .lookUp(siteResourceId: 10)],
+    "lock added: block and look the node up")
+check(added.blocksOutsideTunnel && added.target == nil, "lock added: blocking before the node is known")
+check(added.observe(now: 0, status: status()).isEmpty, "node unknown: nothing to select")
+check(added.applyLookup(siteResourceId: 10, gateways: [lockedNode]).isEmpty, "lookup found the node")
+check(
+    added.observe(now: 1, status: status()) == [.select(siteResourceId: 10, siteIds: [1, 2]), .refresh],
+    "new node: selected without waiting out the grace")
+
+// The lock moves to another node: look it up; not listed or no list: blocked.
+var moved = ExitNodeLockEnforcer(locked: true, siteResourceId: 10, siteIds: [1, 2])
+check(moved.applySettings(lockSettings(30)) == [.lookUp(siteResourceId: 30)], "lock moved: look up")
+check(moved.target == nil, "lock moved: the old node is no longer the target")
+check(moved.applyLookup(siteResourceId: 30, gateways: [lockedNode]) == [.notify(.notListed)], "moved node not listed: blocked")
+check(moved.applySettings(lockSettings(30)) == [.lookUp(siteResourceId: 30)], "looked up again on the next refresh")
+check(moved.applyLookup(siteResourceId: 30, gateways: nil) == [.notify(.lookupFailed)], "no list: blocked")
+check(moved.applyLookup(siteResourceId: 30, gateways: nil).isEmpty, "a lookup nobody asked for is ignored")
+
+// olm switched orgs: forget the old org's node, keep blocking until the new org's settings say.
+var switched = ExitNodeLockEnforcer(locked: true, siteResourceId: 10, siteIds: [1, 2])
+check(switched.orgChanged() == [.refresh], "org changed: refresh")
+check(switched.blocksOutsideTunnel && switched.target == nil, "org changed: blocking, no old node")
+check(switched.applySettings(nil) == [.applyRoutes], "new org unlocked: lifted")
+
+// Messages for the extension's blocking state.
+for problem in [ExitNodeLockProblem.unavailable(reason: "disabled"), .unavailable(reason: nil), .notListed, .lookupFailed, .notInUse] {
+    check(problem.blockingMessage.contains("blocks internet traffic"), "blocking message for \(problem)")
+}
+check(!ExitNodeLockProblem.notInUse.isServerReported && ExitNodeLockProblem.notListed.isServerReported, "server-reported problems")
 
 print(failures == 0 ? "All exit node lock tests passed" : "\(failures) exit node lock test(s) failed")
 exit(failures == 0 ? 0 : 1)
