@@ -207,8 +207,32 @@ hand with an existing tag) on `macos-latest`: `make build-ios`, an archive of
 development-signed `Drivetek_Connect-X.Y.ipa` on the GitHub release for the tag.
 A manual dry run builds the branch it runs from (the tag only sets the version
 and needn't exist), keeps the IPA as an artifact of the run and publishes
-nothing. There is no App Store Connect app, TestFlight or distribution
-certificate.
+nothing.
+
+### TestFlight (internal testing)
+
+With the repository variable `IOS_TESTFLIGHT` set to `true`, a release also
+exports the archive for App Store Connect and uploads it, marked for internal
+testing only (`testFlightInternalTestingOnly`). Internal builds skip App
+Review, so guideline 5.4 (VPN apps only from developers enrolled as an
+organization) doesn't apply to them; external testing and the App Store go
+through review. The team's internal testers (up to 100 App Store Connect users) install
+it with the TestFlight app on any iPhone, without registering the device.
+
+- Xcode's automatic signing makes the cloud-managed Apple Distribution
+  certificate and the App Store profiles for the app and its three extensions.
+  That needs `APPSTORE_API_KEY_P8_B64` to be a key with the Admin role (or App
+  Manager with access to cloud-managed distribution certificates).
+- The App Store Connect app record for `sa.drivetek.connect.ios` must exist;
+  only the web UI can create it.
+- An internal testing group with "access to all builds" gets each build once
+  it is processed.
+- `ITSAppUsesNonExemptEncryption` is `false` in the app's and the tunnel's
+  Info.plist (as upstream ships it), so builds don't wait on the export
+  compliance question.
+- The upload runs before the GitHub release: a failed upload publishes nothing
+  and revokes the run's development certificate like any failed run.
+- Turn it on: `gh variable set IOS_TESTFLIGHT -R t1nk333r/drivetek-connect-apple --body true`.
 
 ```sh
 git tag dtc-ios-1.0 && git push origin dtc-ios-1.0

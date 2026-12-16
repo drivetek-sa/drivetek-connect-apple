@@ -13,8 +13,18 @@
 # Mac signed in to the team: Xcode creates a development certificate and the
 # development profiles through the API, and the IPA installs only on the
 # iPhones registered on the team when it was built (Venus). No certificate is
-# stored here, and there is no App Store Connect app, TestFlight or
-# distribution certificate.
+# stored here.
+#
+# TestFlight (internal testing only): when the repository variable
+# IOS_TESTFLIGHT is "true", the same archive is also exported for App Store
+# Connect and uploaded, marked for internal testing, so it skips App Review
+# and reaches the team's internal testers through the TestFlight app. Xcode's
+# automatic signing makes the cloud-managed distribution certificate and the
+# App Store profiles, which needs a key with the Admin role (or App Manager
+# with access to cloud-managed distribution certificates). It needs the App
+# Store Connect app record for sa.drivetek.connect.ios, which only the web
+# UI can create. The upload runs before the GitHub release, so a failed
+# upload publishes nothing. A dry run never uploads.
 #
 # A development certificate's apps stop launching once it is revoked, so the
 # certificate of the latest published build stays; publishing a new build
@@ -79,6 +89,7 @@ jobs:
       TAG: ${{ inputs.tag || github.ref_name }}
       EXTRA_BUILD: ${{ inputs.extra_build || '0' }}
       DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
+      TESTFLIGHT: ${{ vars.IOS_TESTFLIGHT == 'true' && !inputs.dry_run && 'true' || 'false' }}
       APPSTORE_API_KEY_P8_B64: ${{ secrets.APPSTORE_API_KEY_P8_B64 }}
       ASC_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
@@ -243,6 +254,32 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           echo "DEVICES=$devices" >> "$GITHUB_ENV"
 
+      - name: Upload to TestFlight (internal testing)
+        if: env.TESTFLIGHT == 'true'
+        run: |
+          set -euo pipefail
+          plist="$RUNNER_TEMP/ExportOptions-TestFlight.plist"
+          /usr/libexec/PlistBuddy -c "Add :method string app-store-connect" \
+            -c "Add :destination string upload" \
+            -c "Add :teamID string $TEAM_ID" \
+            -c "Add :signingStyle string automatic" \
+            -c "Add :manageAppVersionAndBuildNumber bool false" \
+            -c "Add :testFlightInternalTestingOnly bool true" \
+            -c "Add :uploadSymbols bool true" \
+            "$plist"
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/DrivetekConnectiOS.xcarchive" \
+            -exportPath "$RUNNER_TEMP/testflight" \
+            -exportOptionsPlist "$plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          {
+            echo "Uploaded to TestFlight for internal testing: build $BUILD_NUMBER appears there once App Store Connect has processed it."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "UPLOADED_TESTFLIGHT=true" >> "$GITHUB_ENV"
+
       - name: Keep the IPA (dry run)
         if: env.DRY_RUN == 'true'
         uses: actions/upload-artifact@v7
@@ -261,9 +298,13 @@ jobs:
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "dist/$IPA_NAME" --clobber
           else
+            testflight=""
+            if [ "${UPLOADED_TESTFLIGHT:-}" = true ]; then
+              testflight=" The same build is in TestFlight for the team's internal testers."
+            fi
             gh release create "$TAG" "dist/$IPA_NAME" --verify-tag \
               --title "$APP_NAME $DISPLAY_VERSION for iOS" \
-              --notes "Drivetek Connect $DISPLAY_VERSION for iOS (build $BUILD_NUMBER), development-signed for team $TEAM_ID: it installs only on the $DEVICES iPhone(s) registered when it was built, with Xcode's devicectl (scripts/terra-install-ipa.sh). Source (AGPL-3.0): https://github.com/$GITHUB_REPOSITORY."
+              --notes "Drivetek Connect $DISPLAY_VERSION for iOS (build $BUILD_NUMBER), development-signed for team $TEAM_ID: it installs only on the $DEVICES iPhone(s) registered when it was built, with Xcode's devicectl (scripts/terra-install-ipa.sh).$testflight Source (AGPL-3.0): https://github.com/$GITHUB_REPOSITORY."
           fi
 
       - name: Revoke the earlier builds' development certificates
@@ -282,4 +323,4 @@ jobs:
 
       - name: Remove the key
         if: always()
-        run: rm -rf "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP/export" "$RUNNER_TEMP/check" "$RUNNER_TEMP/DrivetekConnectiOS.xcarchive"
+        run: rm -rf "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP/export" "$RUNNER_TEMP/testflight" "$RUNNER_TEMP/check" "$RUNNER_TEMP/DrivetekConnectiOS.xcarchive"
