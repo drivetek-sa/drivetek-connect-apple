@@ -43,6 +43,66 @@ been built or run (see [macOS](#macos)).
   field (`APIClient.pollDeviceAuth`), so it never notices and keeps polling
   until its own 5 minutes run out.
 
+## A locked exit node fails closed
+
+**Not built or run yet** (written on Linux, without Xcode): build both apps
+and run `scripts/test-exit-node-lock.sh` on terra before relying on it.
+
+An organization can lock the exit node in its client settings (`GET
+/org/:orgId/my-client-settings` → `exitNodeLocked: true` with
+`exitNodeSiteResourceId`). Upstream connects without any exit node when that
+node can't be used (no lookup and no cached list with it, a disabled or
+deleted node), and while connected keeps going when olm drops the gateway.
+These apps route only through the locked node or don't connect (decisions in
+`ExitNodeLockProblem`, `ExitNodePlan` and `LockedGatewayWatch` in
+`Shared/Model/Models.swift`, used by `Shared/TunnelManager.swift`):
+
+- **The server says it's unavailable.** Drivetek's server adds
+  `exitNodeLockUnavailable: true` and `exitNodeLockUnavailableReason`
+  (`notGateway`, `disabled`, `noSites`, `noAccess`; an unknown reason gets the
+  generic message) when no locked node is usable. Connect builds no tunnel
+  options, so neither a start nor an on-demand start config goes out, and the
+  app says why ("Your organization requires an exit node that is disabled, so
+  Drivetek Connect won't connect. Ask your administrator."): an alert on iOS
+  (when the app is next open, if it wasn't), the menu and a notification on
+  the Mac, and the error App Intents report. A stock server never sends these
+  fields.
+- **Locked, but unusable here.** Without the flag (a stock server, or a change
+  since the settings were fetched) the node is looked up in the org's exit
+  node list on every connect. Not listed (disabled, deleted, no site, no
+  access): refused. When the lookup fails, the last list fetched for the org
+  is used only if it has the node; otherwise refused.
+- **Nothing stands in for it.** The user's saved choice, the org's section of
+  `drivetek-connect.json` and "no exit node" never replace a locked node, and
+  the pickers stay locked. An org switch while connected selects the new
+  org's locked node or disconnects.
+- **While connected, and on-demand.** Settings fetched later (Settings polls
+  every 10 seconds while open; sign-in and org switches fetch too) that
+  report the node unavailable stop the tunnel and turn on-demand off, as does
+  rebuilding the on-demand start config at launch and on foreground. The app
+  also watches olm's status: when it hasn't routed through the locked node for
+  10 seconds (the server pushes a gateway disable when a node is disabled or
+  loses its sites or access, or olm couldn't set it up), the app fetches the
+  settings again, selects the node again if the server still lists it (a lock
+  added while connected), and otherwise disconnects and says so.
+- **What "refuse" leaves.** Turning on-demand off is what keeps the system
+  from starting the tunnel again from a saved start config, which would come
+  up without the node or fail over and over. iOS and macOS have no "block
+  traffic while the VPN is down" outside MDM, so the device ends up off the
+  VPN (traffic goes out directly, as with the VPN off), never on it without
+  the exit node. Connect again once the administrator has fixed it.
+- **The tunnel extension doesn't check.** The extension only starts olm with
+  the start config the app saved. When the app isn't running (iOS in the
+  background) and the server drops the gateway from a tunnel the system
+  started on demand, traffic leaves the exit node until the app runs again and
+  its status watch or the next settings fetch takes the tunnel down.
+- **Unlocked** (`exitNodeLocked: false`, a default the user may change) and
+  unmanaged orgs work as before.
+
+Tests: `scripts/test-exit-node-lock.sh` on a Mac compiles
+`scripts/exit-node-lock-tests/` with `Models.swift` and runs it (the project
+has no XCTest target).
+
 ## Names
 
 No upstream product name is left (the umbrella repository's `NAMING.md` is the
