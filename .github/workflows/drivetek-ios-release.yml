@@ -35,9 +35,13 @@
 # Output: Drivetek_Connect-X.Y.ipa on the GitHub release for the tag. A manual
 # dry run keeps it as an artifact of the run instead and publishes nothing.
 #
-# The hosted runners' Xcode may lack the newest iOS SDK. ArrangementView (the
-# foldable iPhone's split layout) needs iOS 27.1's; with an older SDK the app
-# builds its fallback layout, as test.yml and the xtool build do.
+# It runs on GitHub's xcode-27 runner (Apple silicon, macOS 27) with its newest
+# Xcode: from April 2027 App Store Connect takes only builds made with the
+# iOS 27 SDK or later. macos-latest and macos-15-intel, for when no xcode-27
+# runner is free, have only Xcode 26: their builds install from the IPA but
+# TestFlight rejects them from then. ArrangementView (the foldable iPhone's
+# split layout) needs iOS 27.1's SDK; with an older one the app builds its
+# fallback layout, as test.yml and the xtool build do.
 
 name: Drivetek iOS release
 
@@ -62,11 +66,12 @@ on:
         default: false
         type: boolean
       runner:
-        description: "Runner. An iOS device build doesn't depend on the Mac's CPU; use macos-15-intel when Apple silicon runners are short."
+        description: "Runner. xcode-27 has the iOS 27 SDK TestFlight requires from April 2027; macos-latest and macos-15-intel (Xcode 26) only when no xcode-27 runner is free."
         required: false
-        default: macos-latest
+        default: xcode-27
         type: choice
         options:
+          - xcode-27
           - macos-latest
           - macos-15-intel
 
@@ -83,7 +88,7 @@ env:
 
 jobs:
   release:
-    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    runs-on: ${{ inputs.runner || 'xcode-27' }}
     timeout-minutes: 90
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
@@ -151,11 +156,26 @@ jobs:
       - name: Select the newest stable Xcode
         run: |
           set -euo pipefail
-          xcode=$(printf '%s\n' /Applications/Xcode_*.app | grep -v -i -E 'beta|_rc' | sort -V | tail -1)
+          # By each Xcode's own version, not its name: the xcode-27 image
+          # installs 27.0 as Xcode_27.app, which sorts after Xcode_27.2.app.
+          # The other names are symlinks to these.
+          xcode="" newest=""
+          for app in /Applications/Xcode_*.app; do
+            [ -L "$app" ] && continue
+            version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/version.plist" 2>/dev/null) || continue
+            case "$app$version" in *[Bb]eta*|*_[Rr][Cc]*) continue ;; esac
+            if [ -z "$newest" ] || [ "$(printf '%s\n%s\n' "$newest" "$version" | sort -V | tail -1)" != "$newest" ]; then
+              xcode=$app newest=$version
+            fi
+          done
+          [ -n "$xcode" ] || { echo "::error::No Xcode in /Applications"; exit 1; }
           sudo xcode-select -s "$xcode"
           xcodebuild -version
           sdk=$(xcrun --sdk iphoneos --show-sdk-version)
           echo "iOS SDK $sdk"
+          if [ "${sdk%%.*}" -lt 27 ]; then
+            echo "::warning::iOS SDK $sdk: from April 2027 App Store Connect rejects builds made with an SDK older than iOS 27 (run on xcode-27)"
+          fi
           if [ "$(printf '%s\n27.1\n' "$sdk" | sort -V | head -1)" != 27.1 ]; then
             echo "::warning::iOS SDK $sdk predates 27.1: building without ArrangementView (the foldable iPhone's split layout)"
             echo "EXTRA_CONDITIONS=NO_ARRANGEMENT_VIEW" >> "$GITHUB_ENV"

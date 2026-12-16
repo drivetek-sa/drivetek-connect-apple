@@ -203,8 +203,8 @@ carry the tunnel extension's Network Extension entitlement.
 ## Build on GitHub, install from terra
 
 `.github/workflows/drivetek-ios-release.yml` runs on a `dtc-ios-X.Y` tag (or by
-hand with an existing tag) on `macos-latest`: `make build-ios`, an archive of
-`DrivetekConnectiOS` with `MARKETING_VERSION=X.Y` and build number
+hand with an existing tag) on GitHub's `xcode-27` runner with its newest Xcode:
+`make build-ios`, an archive of `DrivetekConnectiOS` with `MARKETING_VERSION=X.Y` and build number
 `X·1000000 + Y·10000` (plus the manual run's "extra build"), and a
 development-signed `Drivetek_Connect-X.Y.ipa` on the GitHub release for the tag.
 A manual dry run builds the branch it runs from (the tag only sets the version
@@ -269,8 +269,16 @@ ssh terra-pg 'bash -s dtc-ios-1.0' < scripts/terra-install-ipa.sh
 `scripts/terra-install-ipa.sh` also takes a local `.ipa` (a dry run's
 artifact) and ends with a `RESULT status=…` line, as `terra-deploy.sh` does.
 
-The hosted runners' Xcode may lack iOS 27.1's SDK; the run then defines
-`NO_ARRANGEMENT_VIEW`, as test.yml and the xtool build do, and warns.
+From April 2027 App Store Connect takes only builds made with the iOS 27 SDK
+or later (the warning on the first TestFlight upload, 16 Dec 2026), so the
+release runs on `xcode-27` (Apple silicon, macOS 27, Xcode 27.x). The run
+picks the newest Xcode by its version, not its folder name: that image
+installs 27.0 as `Xcode_27.app`. `macos-latest` and `macos-15-intel` stay as
+manual choices for when no `xcode-27` runner is free, but they have only
+Xcode 26: their builds install from the IPA, TestFlight rejects them from
+April 2027, and the run warns. With an SDK older than iOS 27.1 the run also
+defines `NO_ARRANGEMENT_VIEW`, as test.yml and the xtool build do. The app
+built cleanly against the iOS 27.3 SDK on terra (Xcode 27.3, 17 Dec 2026).
 
 ## Build on Linux (luna)
 
