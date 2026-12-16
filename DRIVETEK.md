@@ -45,8 +45,11 @@ been built or run (see [macOS](#macos)).
 
 ## A locked exit node fails closed
 
-**Not built or run yet** (written on Linux, without Xcode): build both apps
-and run `scripts/test-exit-node-lock.sh` on terra before relying on it.
+**Built, not yet run on a device.** On terra (17 Dec 2026, Xcode 27.3):
+`scripts/test-exit-node-lock.sh` passes, as do `make build` and unsigned
+`xcodebuild build` of both the `DrivetekConnect` (macOS) and
+`DrivetekConnectiOS` schemes. Connecting against a server that locks the node
+is untested.
 
 An organization can lock the exit node in its client settings (`GET
 /org/:orgId/my-client-settings` → `exitNodeLocked: true` with
