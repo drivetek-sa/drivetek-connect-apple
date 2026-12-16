@@ -234,6 +234,12 @@ it with the TestFlight app on any iPhone, without registering the device.
   compliance question.
 - The upload runs before the GitHub release: a failed upload publishes nothing
   and revokes the run's development certificate like any failed run.
+- xcodebuild says "Upload succeeded" as soon as Apple has the file, and
+  processing can still reject it (1.7's build 1070000 failed with error
+  90129 while its run passed). So the step then waits, up to 45 minutes, for
+  App Store Connect to process the build (`scripts/drivetek-asc.py
+  wait-upload`): Apple's errors fail the run, and if processing is still
+  going at 45 minutes the run warns and the step summary says so.
 - Turn it on: `gh variable set IOS_TESTFLIGHT -R t1nk333r/drivetek-connect-apple --body true`.
 
 ```sh

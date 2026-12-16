@@ -17,6 +17,12 @@ Standard library only; it signs the API token with the openssl command.
       run has published a build signed with its own. A revoked certificate
       stops the apps it signed from launching, so the latest published build's
       stays.
+  drivetek-asc.py wait-upload --bundle-id ID --build N --since EPOCH
+      Waits for App Store Connect to process the build uploaded since EPOCH
+      and fails with Apple's errors if it rejects it; exit status 2 when it is
+      still processing at --timeout. xcodebuild says "Upload
+      succeeded" once Apple has the file, before processing; the first
+      TestFlight upload (1.7, build 1070000) then failed with error 90129.
 
 Only development certificates named "Created via API" are ever revoked; the
 ones Xcode on a Mac makes for a person, and every distribution certificate,
@@ -27,6 +33,7 @@ Env: ASC_KEY_PATH (the .p8), ASC_KEY_ID, ASC_ISSUER_ID.
 
 import argparse
 import base64
+import datetime
 import json
 import os
 import subprocess
@@ -155,6 +162,79 @@ def cmd_revoke(args):
         call("DELETE", f"/v1/certificates/{c['id']}")
 
 
+def asc_time(value):
+    return datetime.datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+
+
+def find_upload(app, build, since):
+    """The newest upload of this build number made since `since`, or None."""
+    found = None
+    url = f"/v1/apps/{app}/buildUploads"
+    params = {"limit": "200"}
+    while url:
+        page = call("GET", url, params)
+        params = None
+        for upload in page["data"]:
+            a = upload["attributes"]
+            if a.get("cfBundleVersion") != build or not a.get("createdDate"):
+                continue
+            created = asc_time(a["createdDate"])
+            if created >= since and (found is None or created > found[0]):
+                found = (created, a)
+        url = page.get("links", {}).get("next")
+    return found and found[1]
+
+
+def cmd_wait_upload(args):
+    apps = call("GET", "/v1/apps", {"filter[bundleId]": args.bundle_id})["data"]
+    app = next((a["id"] for a in apps if a["attributes"]["bundleId"] == args.bundle_id), None)
+    if not app:
+        fail(f"App Store Connect has no app record for {args.bundle_id}")
+    # A little slack: the export starts the upload record before this step's clock.
+    since = args.since - 300
+    deadline = time.time() + args.timeout
+    last = None
+    while True:
+        try:
+            state = build_state = None
+            upload = find_upload(app, args.build, since)
+            if upload:
+                state = upload["state"]
+                if state["state"] == "FAILED":
+                    for e in state.get("errors") or []:
+                        print(f"::error::App Store Connect rejected build {args.build}: "
+                              f"{e.get('code')} {e.get('description')}")
+                    fail(f"App Store Connect failed to process build {args.build}; "
+                         "TestFlight doesn't have it")
+                if state["state"] == "COMPLETE":
+                    builds = call("GET", "/v1/builds", {"filter[app]": app,
+                                                        "filter[version]": args.build})["data"]
+                    build_state = builds[0]["attributes"]["processingState"] if builds else None
+                    if build_state in ("FAILED", "INVALID"):
+                        fail(f"App Store Connect marked build {args.build} {build_state}")
+                    if build_state == "VALID":
+                        for w in state.get("warnings") or []:
+                            print(f"::warning::App Store Connect: {w.get('code')} {w.get('description')}")
+                        print(f"Build {args.build} is processed and in TestFlight")
+                        return
+            now = (state and state["state"], build_state)
+            if now != last:
+                print(f"{time.strftime('%H:%M:%S')} upload: {now[0] or 'not listed yet'}"
+                      + (f", build: {now[1]}" if now[1] else ""), flush=True)
+                last = now
+        except ApiError as e:
+            if e.status in (401, 403):
+                raise
+            print(f"App Store Connect: {e}; trying again", flush=True)
+        except OSError as e:
+            print(f"App Store Connect unreachable ({e}); trying again", flush=True)
+        if time.time() > deadline:
+            print(f"::warning::App Store Connect hasn't finished processing build {args.build} "
+                  f"after {args.timeout} seconds; check TestFlight")
+            sys.exit(2)
+        time.sleep(30)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -168,6 +248,12 @@ def main():
     which.add_argument("--old", dest="old", action="store_true")
     p.add_argument("before")
     p.set_defaults(func=cmd_revoke)
+    p = sub.add_parser("wait-upload")
+    p.add_argument("--bundle-id", required=True)
+    p.add_argument("--build", required=True)
+    p.add_argument("--since", type=int, required=True, help="Unix time the upload started")
+    p.add_argument("--timeout", type=int, default=3600, help="seconds")
+    p.set_defaults(func=cmd_wait_upload)
     args = parser.parse_args()
     args.func(args)
 

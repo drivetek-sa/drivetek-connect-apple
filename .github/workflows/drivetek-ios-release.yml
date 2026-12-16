@@ -18,7 +18,8 @@
 # TestFlight (internal testing only): when the repository variable
 # IOS_TESTFLIGHT is "true", the same archive is also exported for App Store
 # Connect and uploaded, marked for internal testing, so it skips App Review
-# and reaches the team's internal testers through the TestFlight app. Xcode's
+# and reaches the team's internal testers through the TestFlight app; the step
+# waits for App Store Connect to process it and fails if Apple rejects it. Xcode's
 # automatic signing makes the cloud-managed distribution certificate and the
 # App Store profiles, which needs a key with the Admin role (or App Manager
 # with access to cloud-managed distribution certificates). It needs the App
@@ -287,6 +288,7 @@ jobs:
             -c "Add :testFlightInternalTestingOnly bool true" \
             -c "Add :uploadSymbols bool true" \
             "$plist"
+          started=$(date +%s)
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/DrivetekConnectiOS.xcarchive" \
             -exportPath "$RUNNER_TEMP/testflight" \
@@ -295,9 +297,18 @@ jobs:
             -authenticationKeyPath "$ASC_KEY_PATH" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-          {
-            echo "Uploaded to TestFlight for internal testing: build $BUILD_NUMBER appears there once App Store Connect has processed it."
-          } >> "$GITHUB_STEP_SUMMARY"
+          # "Upload succeeded" only means Apple has the file: wait for its
+          # processing, which can still reject the build. A rejection fails
+          # the run before the GitHub release.
+          status=0
+          python3 scripts/drivetek-asc.py wait-upload \
+            --bundle-id sa.drivetek.connect.ios --build "$BUILD_NUMBER" --since "$started" --timeout 2700 \
+            || status=$?
+          case $status in
+            0) echo "In TestFlight for internal testing: App Store Connect processed build $BUILD_NUMBER." ;;
+            2) echo "Uploaded to TestFlight: App Store Connect was still processing build $BUILD_NUMBER when the run moved on; check TestFlight." ;;
+            *) exit "$status" ;;
+          esac >> "$GITHUB_STEP_SUMMARY"
           echo "UPLOADED_TESTFLIGHT=true" >> "$GITHUB_ENV"
 
       - name: Keep the IPA (dry run)
