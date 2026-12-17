@@ -108,7 +108,7 @@ struct AddAccountSheet: View {
 
     @ViewBuilder
     private var serverStep: some View {
-        if let managedServer = managedSettings.serverURL {
+        if let managedServer = managedSettings.lockedServerUrl {
             managedServerStep(managedServer)
         } else {
             serverChoiceStep
@@ -261,7 +261,7 @@ struct AddAccountSheet: View {
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.borderedProminent)
                     .disabled(
-                        managedSettings.serverURL == nil && server == .selfHosted
+                        managedSettings.lockedServerUrl == nil && server == .selfHosted
                             && normalizedSelfHostedURL == nil)
                 }
             }
@@ -331,6 +331,17 @@ struct AddAccountSheet: View {
             return
         }
 
+        // The server the MDM suggests without locking it (a locked one has its own step).
+        if let managedServer = managedSettings.serverUrl, !managedSettings.lockServer {
+            if ConfigManager.isDefaultServer(managedServer) {
+                server = .drivetek
+            } else {
+                server = .selfHosted
+                selfHostedURL = managedServer
+            }
+            return
+        }
+
         // Offer the active self-hosted server, handy for adding a second user.
         if let hostname = accountManager.activeAccount?.hostname, !ConfigManager.isDefaultServer(hostname) {
             selfHostedURL = hostname
@@ -348,7 +359,7 @@ struct AddAccountSheet: View {
     }
 
     private func continueLogin() {
-        if let managedServer = managedSettings.serverURL {
+        if let managedServer = managedSettings.lockedServerUrl {
             startLogin(hostname: managedServer)
             return
         }
@@ -402,7 +413,7 @@ struct AddAccountSheet: View {
         // MDM set, if any.
         if initialHostname != nil, let email = accountManager.activeAccount?.email, !email.isEmpty {
             url += "&user=\(email.addingFormURLEncoding)"
-        } else if let username = managedSettings.username {
+        } else if let username = managedSettings.loginHint {
             url += "&user=\(username.addingFormURLEncoding)"
         }
         open(url)

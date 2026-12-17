@@ -10,14 +10,19 @@ import os.log
 /// dictionary is read, and so are the keys a configuration profile's custom settings payload
 /// forces in the app's own preference domain (`sa.drivetek.connect`); a forced key wins.
 ///
+/// The names are the key set every Drivetek Connect app shares (the server repository's
+/// directory and MDM design, section 5.2). This app reads these of them:
+///
 /// | Key | Type | Effect |
 /// |---|---|---|
-/// | `serverURL` | string | The only server the app signs in to. Sign-in skips the server choice. |
-/// | `organizationID` | string | The only organization the app lists and connects to. |
-/// | `username` | string | Prefilled on the server's login page (for example the MDM's `$EMAIL`). |
-/// | `allowSignOut` | boolean, default true | False hides Log Out and removing accounts. |
+/// | `serverUrl` | string, `https://` | The server to sign in to. Sign-in skips the server choice. |
+/// | `lockServer` | boolean, default true when `serverUrl` is set | No other server can be used to sign in. |
+/// | `organizationId` | string | The organization selected after signing in. |
+/// | `lockOrganization` | boolean, default false | Only `organizationId` is listed and used. |
+/// | `loginHint` | string | Prefilled on the server's login page (for example the MDM's `$EMAIL`). |
 /// | `alwaysOn` | boolean, default false | Connects automatically on every network; the user can't change it. |
-/// | `allowUpdates` | boolean, default true | macOS: false turns off the app's own updates, so the MDM controls the version. Read at launch. |
+/// | `autoUpdate` | `app` or `off`, default `app` | macOS: `off` turns off the app's own updates, so the MDM controls the version. Read at launch. |
+/// | `allowSignOut` | boolean, default true | False hides Log Out and removing accounts. Drivetek's Apple apps only. |
 ///
 /// See "Managed devices (MDM)" in `DRIVETEK.md` for profile examples.
 final class ManagedSettings: ObservableObject {
@@ -25,26 +30,33 @@ final class ManagedSettings: ObservableObject {
 
     /// The managed configuration's keys.
     enum Key {
-        static let serverURL = "serverURL"
-        static let organizationID = "organizationID"
-        static let username = "username"
-        static let allowSignOut = "allowSignOut"
+        static let serverUrl = "serverUrl"
+        static let lockServer = "lockServer"
+        static let organizationId = "organizationId"
+        static let lockOrganization = "lockOrganization"
+        static let loginHint = "loginHint"
         static let alwaysOn = "alwaysOn"
-        static let allowUpdates = "allowUpdates"
+        static let autoUpdate = "autoUpdate"
+        static let allowSignOut = "allowSignOut"
 
-        static let all = [serverURL, organizationID, username, allowSignOut, alwaysOn, allowUpdates]
+        static let all = [
+            serverUrl, lockServer, organizationId, lockOrganization, loginHint, alwaysOn,
+            autoUpdate, allowSignOut,
+        ]
     }
 
     /// Where the system keeps an app's managed configuration in its user defaults.
     static let managedConfigurationKey = "com.apple.configuration.managed"
 
     struct Values: Equatable {
-        var serverURL: String?
-        var organizationID: String?
-        var username: String?
-        var allowSignOut = true
+        var serverUrl: String?
+        var lockServer: Bool?
+        var organizationId: String?
+        var lockOrganization = false
+        var loginHint: String?
         var alwaysOn = false
-        var allowUpdates = true
+        var autoUpdate: String?
+        var allowSignOut = true
 
         /// Whether the MDM set anything at all.
         var isEmpty: Bool { self == Values() }
@@ -53,12 +65,14 @@ final class ManagedSettings: ObservableObject {
         /// wrong type, and empty strings, count as not set. MDMs differ in how they send a
         /// boolean, so `true`, `1`, `"true"`, `"yes"` and `"1"` all mean true.
         init(_ dictionary: [String: Any] = [:]) {
-            serverURL = Self.string(dictionary[Key.serverURL]).flatMap(Self.normalizedServerURL)
-            organizationID = Self.string(dictionary[Key.organizationID])
-            username = Self.string(dictionary[Key.username])
-            allowSignOut = Self.bool(dictionary[Key.allowSignOut]) ?? true
+            serverUrl = Self.string(dictionary[Key.serverUrl]).flatMap(Self.normalizedServerUrl)
+            lockServer = Self.bool(dictionary[Key.lockServer])
+            organizationId = Self.string(dictionary[Key.organizationId])
+            lockOrganization = Self.bool(dictionary[Key.lockOrganization]) ?? false
+            loginHint = Self.string(dictionary[Key.loginHint])
             alwaysOn = Self.bool(dictionary[Key.alwaysOn]) ?? false
-            allowUpdates = Self.bool(dictionary[Key.allowUpdates]) ?? true
+            autoUpdate = Self.string(dictionary[Key.autoUpdate])?.lowercased()
+            allowSignOut = Self.bool(dictionary[Key.allowSignOut]) ?? true
         }
 
         private static func string(_ value: Any?) -> String? {
@@ -85,34 +99,39 @@ final class ManagedSettings: ObservableObject {
         }
 
         /// The URL with `https://` when it has no scheme and without trailing slashes, the form
-        /// accounts store; nil unless it's an http(s) URL with a host.
-        static func normalizedServerURL(_ url: String) -> String? {
+        /// accounts store; nil unless it's an `https` URL with a host. The key set requires
+        /// `https`, so a plain `http://` server is ignored.
+        static func normalizedServerUrl(_ url: String) -> String? {
             var normalized = url
-            if !normalized.lowercased().hasPrefix("http://")
-                && !normalized.lowercased().hasPrefix("https://")
-            {
+            if !normalized.contains("://") {
                 normalized = "https://" + normalized
             }
             normalized = normalized.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-            guard let host = URL(string: normalized)?.host, !host.isEmpty else { return nil }
+            guard let components = URL(string: normalized),
+                components.scheme?.lowercased() == "https",
+                let host = components.host, !host.isEmpty
+            else { return nil }
             return normalized
         }
     }
 
     @Published private(set) var values: Values
 
-    var serverURL: String? { values.serverURL }
-    var organizationID: String? { values.organizationID }
-    var username: String? { values.username }
-    var allowSignOut: Bool { values.allowSignOut }
+    /// The server the MDM set, offered first or, with `lockServer`, the only one.
+    var serverUrl: String? { values.serverUrl }
+    /// Whether sign-in may use only `serverUrl`: when the MDM set a server and didn't say
+    /// otherwise.
+    var lockServer: Bool { values.serverUrl != nil && (values.lockServer ?? true) }
+    /// The only server sign-in may use, or nil when any is allowed.
+    var lockedServerUrl: String? { lockServer ? values.serverUrl : nil }
+    var organizationId: String? { values.organizationId }
+    /// The only organization the app may use, or nil when any is allowed.
+    var lockedOrganizationId: String? { values.lockOrganization ? values.organizationId : nil }
+    var loginHint: String? { values.loginHint }
     var alwaysOn: Bool { values.alwaysOn }
-    var allowUpdates: Bool { values.allowUpdates }
-
-    /// Whether `hostname` is the server the MDM set, or any server when it set none.
-    func allowsServer(_ hostname: String) -> Bool {
-        guard let serverURL else { return true }
-        return Values.normalizedServerURL(hostname)?.lowercased() == serverURL.lowercased()
-    }
+    /// Whether the app updates itself (macOS: Sparkle), unless the MDM set `autoUpdate` to `off`.
+    var allowsAppUpdates: Bool { values.autoUpdate != "off" }
+    var allowSignOut: Bool { values.allowSignOut }
 
     private let defaults: UserDefaults
     private var observer: NSObjectProtocol?
@@ -163,10 +182,11 @@ final class ManagedSettings: ObservableObject {
             return
         }
         os_log(
-            "Managed settings: server=%{public}@ org=%{public}@ username=%{public}@ allowSignOut=%{public}d alwaysOn=%{public}d allowUpdates=%{public}d",
+            "Managed settings: server=%{public}@ lockServer=%{public}d org=%{public}@ lockOrganization=%{public}d loginHint=%{public}@ alwaysOn=%{public}d autoUpdate=%{public}@ allowSignOut=%{public}d",
             log: logger, type: .info,
-            values.serverURL ?? "-", values.organizationID ?? "-",
-            values.username == nil ? "-" : "set",
-            values.allowSignOut ? 1 : 0, values.alwaysOn ? 1 : 0, values.allowUpdates ? 1 : 0)
+            values.serverUrl ?? "-", values.serverUrl != nil && (values.lockServer ?? true) ? 1 : 0,
+            values.organizationId ?? "-", values.lockOrganization ? 1 : 0,
+            values.loginHint == nil ? "-" : "set", values.alwaysOn ? 1 : 0,
+            values.autoUpdate ?? "-", values.allowSignOut ? 1 : 0)
     }
 }

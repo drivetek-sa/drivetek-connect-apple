@@ -182,17 +182,24 @@ a few restrictions, so a managed iPhone, iPad or Mac signs in to the right
 place without the user choosing it (`Shared/ManagedSettings.swift`). With
 nothing set, the app behaves as before.
 
+The key names are the set every Drivetek Connect app shares (section 5.2 of
+the server's directory and MDM design). This app reads these of them; the
+others (`identityProviderId`, `enrollmentKey`, `killSwitch`, …) are ignored
+until it supports them.
+
 | Key | Type | Effect |
 |---|---|---|
-| `serverURL` | string | The only server the app signs in to. Sign-in shows that server instead of the "Drivetek" / "Self-hosted" choice. `https://` is added when missing. |
-| `organizationID` | string | The only organization the app lists and connects to. It switches to it when the setting arrives. A user who isn't a member sees no organization. |
-| `username` | string | Prefilled on the server's login page, usually the MDM's variable for the user's email. |
-| `allowSignOut` | boolean, default `true` | `false` hides Log Out and removing accounts. |
+| `serverUrl` | string, `https://` | The server to sign in to. Sign-in shows it instead of the "Drivetek" / "Self-hosted" choice. `https://` is added when no scheme is given; an `http://` URL is ignored. |
+| `lockServer` | boolean, default `true` when `serverUrl` is set | `false` still offers another server. |
+| `organizationId` | string | The organization selected when a user signs in. |
+| `lockOrganization` | boolean, default `false` | Only `organizationId` is listed and used. The app switches to it when the setting arrives. A user who isn't a member sees no organization. |
+| `loginHint` | string | Prefilled on the server's login page, usually the MDM's variable for the user's email. |
 | `alwaysOn` | boolean, default `false` | Connects on demand on every network once the user is signed in. Settings shows a locked "Every Network" row under "Connect Automatically On" instead of the choices. Turning it off goes back to the user's own choice. |
-| `allowUpdates` | boolean, default `true` | macOS: `false` doesn't start Sparkle and hides "Check for Updates…", so the MDM decides the version. Read at launch. |
+| `autoUpdate` | `app` or `off`, default `app` | macOS: `off` doesn't start Sparkle and hides "Check for Updates…", so the MDM decides the version. Read at launch. |
+| `allowSignOut` | boolean, default `true` | `false` hides Log Out and removing accounts. Not in the shared set yet. |
 
 Booleans may also arrive as `1`/`0` or the strings `"true"`/`"false"`, since
-MDMs differ. The app reads changes while it runs, apart from `allowUpdates`.
+MDMs differ. The app reads changes while it runs, apart from `autoUpdate`.
 The app's log names the managed settings it found (category
 `ManagedSettings`).
 
@@ -203,9 +210,10 @@ the app can send it. For example:
 
 ```xml
 <dict>
-  <key>serverURL</key><string>https://connect.aloqaili.xyz</string>
-  <key>organizationID</key><string>acme</string>
-  <key>username</key><string>$EMAIL</string>
+  <key>serverUrl</key><string>https://connect.aloqaili.xyz</string>
+  <key>organizationId</key><string>acme</string>
+  <key>lockOrganization</key><true/>
+  <key>loginHint</key><string>$EMAIL</string>
   <key>allowSignOut</key><false/>
   <key>alwaysOn</key><true/>
 </dict>
@@ -218,7 +226,7 @@ with the same keys. The app reads them where the payload forces them; a forced
 key wins over the same key in a `com.apple.configuration.managed` dictionary.
 
 **Without an MDM**, to try it: in the iOS simulator,
-`xcrun simctl spawn booted defaults write sa.drivetek.connect.ios com.apple.configuration.managed -dict serverURL https://connect.aloqaili.xyz alwaysOn -bool true`;
+`xcrun simctl spawn booted defaults write sa.drivetek.connect.ios com.apple.configuration.managed -dict serverUrl https://connect.aloqaili.xyz alwaysOn -bool true`;
 on a Mac, install a `.mobileconfig` with the custom settings payload (System
 Settings → General → Device Management). A plain `defaults write` on the Mac
 isn't forced, so the app ignores it.
@@ -230,8 +238,10 @@ The MDM can also install the VPN configuration itself, with a VPN payload
 decide when the tunnel runs, and with `OnDemandUserOverrideDisabled` the user
 can't turn it off in Settings. The app finds it among its configurations and
 uses it in place of its own (`TunnelManager.isMDMConfiguration`), but only
-when the payload's `VendorConfig` has **`managed`** set to true. Without that
-marker the app takes it for one it created and tries to change it.
+when the payload's `VendorConfig` has **`managed`** set to true or carries the
+key set (a `serverUrl`). Without either the app takes it for one it created
+and tries to change it. The app reads its settings from the managed
+configuration, not from `VendorConfig`.
 
 iOS and iPadOS:
 
@@ -297,7 +307,7 @@ What it doesn't do yet:
   after logging out while disconnected, the profile's next start tries the old
   session, which the server has revoked, and fails.
 - Accounts signed in before the device was managed stay, even on another
-  server; only new sign-ins are held to `serverURL`.
+  server; only new sign-ins are held to a locked `serverUrl`.
 - The device still signs in as a user with device login; there is no device
   enrollment key yet (the server would need one).
 - Not yet tried with a real MDM. It assumes the system lists the

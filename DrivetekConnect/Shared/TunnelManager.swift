@@ -574,13 +574,17 @@ class TunnelManager: NSObject, ObservableObject {
 
     /// The `VendorConfig` key that marks a VPN configuration profile as the organization's
     /// (`managed`, true). The profile's vendor config is the configuration's
-    /// `providerConfiguration`, which the app reads but can't change.
+    /// `providerConfiguration`, which the app reads but can't change. A vendor config that
+    /// carries the managed key set (`serverUrl`, see `ManagedSettings`) marks it too.
     static let mdmConfigurationKey = "managed"
 
     /// Whether the configuration was installed by an MDM's VPN profile rather than by the app.
     static func isMDMConfiguration(_ manager: NETunnelProviderManager) -> Bool {
         let providerConfiguration =
             (manager.protocolConfiguration as? NETunnelProviderProtocol)?.providerConfiguration
+        if providerConfiguration?[ManagedSettings.Key.serverUrl] is String {
+            return true
+        }
         switch providerConfiguration?[mdmConfigurationKey] {
         case let bool as Bool: return bool
         case let number as NSNumber: return number.boolValue

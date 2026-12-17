@@ -184,7 +184,7 @@ struct DrivetekConnectApp: App {
         // Initialize Sparkle updater. When the MDM turned the app's own updates off, it isn't
         // started, so it never checks and its saved preferences stay as they were; the MDM
         // installs new versions instead. Takes effect at the next launch.
-        let allowUpdates = ManagedSettings.shared.allowUpdates
+        let allowUpdates = ManagedSettings.shared.allowsAppUpdates
         updaterController = SPUStandardUpdaterController(
             startingUpdater: allowUpdates, updaterDelegate: nil, userDriverDelegate: nil)
         let configMgr = ConfigManager()
