@@ -46,7 +46,16 @@ class TunnelManager: NSObject, ObservableObject {
     /// Resource ID of the exit node saved on the active account, applied on the next connect.
     @Published private(set) var savedExitNodeResourceId: Int?
 
-    private var tunnelManager: NETunnelProviderManager?
+    private var tunnelManager: NETunnelProviderManager? {
+        didSet {
+            let fromMDM = tunnelManager.map(Self.isMDMConfiguration) ?? false
+            if usesMDMConfiguration != fromMDM { usesMDMConfiguration = fromMDM }
+        }
+    }
+    /// Whether the VPN configuration in use was installed by the organization's MDM (see
+    /// `isMDMConfiguration`). The app never changes such a configuration: its on-demand rules
+    /// are the profile's, and the tunnel gets its start config from the app's last start.
+    @Published private(set) var usesMDMConfiguration = false
     #if os(iOS)
         private let bundleIdentifier = "sa.drivetek.connect.ios.PacketTunnel"
     #else
@@ -563,39 +572,55 @@ class TunnelManager: NSObject, ObservableObject {
         return await hasRegisteredExtension()
     }
 
+    /// The `VendorConfig` key that marks a VPN configuration profile as the organization's
+    /// (`managed`, true). The profile's vendor config is the configuration's
+    /// `providerConfiguration`, which the app reads but can't change.
+    static let mdmConfigurationKey = "managed"
+
+    /// Whether the configuration was installed by an MDM's VPN profile rather than by the app.
+    static func isMDMConfiguration(_ manager: NETunnelProviderManager) -> Bool {
+        let providerConfiguration =
+            (manager.protocolConfiguration as? NETunnelProviderProtocol)?.providerConfiguration
+        switch providerConfiguration?[mdmConfigurationKey] {
+        case let bool as Bool: return bool
+        case let number as NSNumber: return number.boolValue
+        case let string as String: return ["true", "yes", "1"].contains(string.lowercased())
+        default: return false
+        }
+    }
+
+    /// This app's configuration among `managers`: the MDM's when there is one, since it's the
+    /// one the organization controls, otherwise the app's own.
+    private func preferredManager(in managers: [NETunnelProviderManager]?)
+        -> NETunnelProviderManager?
+    {
+        let ours = (managers ?? []).filter { manager in
+            (manager.protocolConfiguration as? NETunnelProviderProtocol)?
+                .providerBundleIdentifier == bundleIdentifier
+        }
+        return ours.first(where: Self.isMDMConfiguration) ?? ours.first
+    }
+
     /// Internal helper that inspects existing NETunnelProviderManager instances
     /// without creating or modifying any configuration.
     private func hasRegisteredExtension() async -> Bool {
         let managers = try? await NETunnelProviderManager.loadAllFromPreferences()
-        let existingManager = managers?.first { manager in
-            guard let protocolConfig = manager.protocolConfiguration as? NETunnelProviderProtocol
-            else {
-                return false
-            }
-            return protocolConfig.providerBundleIdentifier == bundleIdentifier
-        }
-
-        return existingManager != nil
+        return preferredManager(in: managers) != nil
     }
 
     func ensureExtensionRegistered() async {
         if let managers = try? await NETunnelProviderManager.loadAllFromPreferences(),
-            let existingManager = managers.first(where: { manager in
-                guard
-                    let protocolConfig = manager.protocolConfiguration
-                        as? NETunnelProviderProtocol
-                else {
-                    return false
-                }
-                return protocolConfig.providerBundleIdentifier == bundleIdentifier
-            })
+            let existingManager = preferredManager(in: managers)
         {
             // Keep the manager we already have while its profile still exists. A
             // freshly loaded instance can report its connection as down until
             // NetworkExtension catches up, which stops socket polling and shows a
-            // connected tunnel as registering again.
+            // connected tunnel as registering again. Not when the MDM's
+            // configuration has arrived beside the app's own: that one takes over.
             var candidates = [existingManager]
-            if let current = tunnelManager, current !== existingManager {
+            if let current = tunnelManager, current !== existingManager,
+                Self.isMDMConfiguration(current) == Self.isMDMConfiguration(existingManager)
+            {
                 candidates.insert(current, at: 0)
             }
 
@@ -717,6 +742,11 @@ class TunnelManager: NSObject, ObservableObject {
             return
         }
 
+        if Self.isMDMConfiguration(manager) {
+            await connectMDMConfiguration(manager)
+            return
+        }
+
         // Ensure manager is enabled
         if !manager.isEnabled {
             manager.isEnabled = true
@@ -770,6 +800,81 @@ class TunnelManager: NSObject, ObservableObject {
                 "Error starting tunnel: %{public}@", log: logger, type: .error,
                 error.localizedDescription)
             failConnect(message: error.localizedDescription)
+        }
+    }
+
+    /// Starts the MDM's configuration without changing it: it's read-only to the app, and its
+    /// profile owns the on-demand rules. The tunnel keeps the start config it gets here, so
+    /// starts the profile's on-demand rules make later have the account's credentials.
+    private func connectMDMConfiguration(_ manager: NETunnelProviderManager) async {
+        guard var startOptions = await buildTunnelOptions() else {
+            failConnect(message: "Unable to gather tunnel configuration.")
+            return
+        }
+        if let json = encodeTunnelOptionsAsJSONString(startOptions) {
+            startOptions[Self.tunnelStartConfigJSONKey] = json as NSString
+        }
+        do {
+            os_log("Connect: starting the MDM's VPN configuration", log: logger, type: .info)
+            try manager.connection.startVPNTunnel(options: startOptions)
+            await updateConnectionStatus()
+        } catch {
+            os_log(
+                "Error starting the MDM's VPN configuration: %{public}@", log: logger, type: .error,
+                error.localizedDescription)
+            failConnect(message: error.localizedDescription)
+        }
+    }
+
+    /// Messages the app sends the tunnel extension (`PacketTunnelProvider.handleAppMessage`),
+    /// as a JSON object. Only an MDM configuration's tunnel acts on them.
+    enum ProviderMessage {
+        /// `{"startConfig": "<tunnelStartConfigJSON>"}`: keep this as the start config.
+        static let startConfigKey = "startConfig"
+        /// `{"forgetStartConfig": true}`: delete the kept start config, e.g. on logging out.
+        static let forgetStartConfigKey = "forgetStartConfig"
+    }
+
+    /// Gives a running MDM configuration's tunnel a new start config, so its next on-demand
+    /// start uses the current org, exit node and session. Does nothing when it isn't running:
+    /// a message can only reach a running tunnel, and the next connect brings it anyway.
+    private func sendStartConfigToMDMTunnel(_ manager: NETunnelProviderManager) async {
+        guard isNEConnected, let session = manager.connection as? NETunnelProviderSession else {
+            return
+        }
+        guard let options = await buildTunnelOptions(),
+            let json = encodeTunnelOptionsAsJSONString(options)
+        else {
+            os_log("MDM tunnel: could not build a start config to send", log: logger, type: .info)
+            return
+        }
+        await sendProviderMessage([ProviderMessage.startConfigKey: json], to: session)
+    }
+
+    /// Tells a running MDM configuration's tunnel to forget the start config it kept, so the
+    /// profile's on-demand rules can't start it with a session that is being logged out.
+    func forgetMDMTunnelStartConfig() async {
+        guard let manager = tunnelManager, Self.isMDMConfiguration(manager), isNEConnected,
+            let session = manager.connection as? NETunnelProviderSession
+        else { return }
+        await sendProviderMessage([ProviderMessage.forgetStartConfigKey: true], to: session)
+    }
+
+    private func sendProviderMessage(_ message: [String: Any], to session: NETunnelProviderSession)
+        async
+    {
+        guard let data = try? JSONSerialization.data(withJSONObject: message) else { return }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            do {
+                try session.sendProviderMessage(data) { _ in
+                    continuation.resume()
+                }
+            } catch {
+                os_log(
+                    "Sending a message to the tunnel failed: %{public}@", log: logger, type: .error,
+                    error.localizedDescription)
+                continuation.resume()
+            }
         }
     }
 
@@ -932,6 +1037,13 @@ class TunnelManager: NSObject, ObservableObject {
     /// Rebuilds and saves the on-demand start blob when Always On is configured.
     /// Call on connect (via connect path), launch, foreground, and exit node changes.
     func refreshProviderConfigurationIfOnDemandEnabled() async {
+        // The MDM's configuration can't be saved to; its running tunnel gets the start config
+        // in a message instead, whatever the app's own on-demand choice.
+        if let manager = tunnelManager, Self.isMDMConfiguration(manager) {
+            await sendStartConfigToMDMTunnel(manager)
+            return
+        }
+
         guard configManager.onDemandOptionFromConfig() != .off else { return }
 
         await ensureExtensionRegistered()
@@ -939,6 +1051,10 @@ class TunnelManager: NSObject, ObservableObject {
             os_log(
                 "refreshProviderConfiguration: VPN configuration isn't ready",
                 log: logger, type: .info)
+            return
+        }
+        if Self.isMDMConfiguration(manager) {
+            await sendStartConfigToMDMTunnel(manager)
             return
         }
 
@@ -967,25 +1083,51 @@ class TunnelManager: NSObject, ObservableObject {
         }
     }
 
-    /// Connects with on-demand on every network when the MDM turned on Always On, once the user
-    /// is signed in with an organization. Does nothing before the VPN configuration exists, so it
-    /// never asks to add one; onboarding does that. When the managed settings changed, it also
-    /// re-applies the rules, so turning Always On off goes back to the user's own choice.
-    func applyManagedAlwaysOn(settingsChanged: Bool = false) async {
+    /// Brings up what the organization's MDM wants once the user is signed in with an
+    /// organization:
+    /// - With the MDM's VPN configuration, starts it when its profile turns on-demand on, or
+    ///   Always On is set, and it isn't running. The profile's on-demand starts can't succeed
+    ///   until the tunnel has had a start config from the app, which this gives it.
+    /// - Otherwise, with Always On, connects with on-demand on every network.
+    ///
+    /// Does nothing before a VPN configuration exists, so it never asks to add one; onboarding
+    /// (or the MDM) does that. When the managed settings changed, it also re-applies the app's
+    /// own rules, so turning Always On off goes back to the user's own choice.
+    func applyManagedConnection(settingsChanged: Bool = false) async {
         let alwaysOn = ManagedSettings.shared.alwaysOn
-        guard alwaysOn || settingsChanged else { return }
-        guard await isVPNProfileInstalled() else {
-            os_log("Managed Always On: no VPN configuration yet", log: logger, type: .info)
+        let managers = try? await NETunnelProviderManager.loadAllFromPreferences()
+        guard let found = preferredManager(in: managers) else {
+            if alwaysOn {
+                os_log("Managed Always On: no VPN configuration yet", log: logger, type: .info)
+            }
             return
         }
+        // Nothing managed: leave an ordinary setup alone.
+        guard alwaysOn || settingsChanged || Self.isMDMConfiguration(found) else { return }
+
+        // Loads the existing configuration; one was just found, so this never creates one.
+        await ensureExtensionRegistered()
+        guard let manager = tunnelManager else { return }
+        let signedIn =
+            authManager.isAuthenticated && !authManager.sessionExpired
+            && authManager.currentOrg != nil && accountManager.activeAccount != nil
+
+        if Self.isMDMConfiguration(manager) {
+            guard signedIn, alwaysOn || manager.isOnDemandEnabled else { return }
+            await updateConnectionStatus()
+            guard status == .disconnected && !isNEConnected else { return }
+            os_log("MDM VPN configuration: starting it", log: logger, type: .info)
+            await connect()
+            return
+        }
+
+        guard alwaysOn || settingsChanged else { return }
 
         if settingsChanged {
             await updateOnDemandSettings()
         }
 
-        guard alwaysOn, authManager.isAuthenticated, !authManager.sessionExpired,
-            authManager.currentOrg != nil, accountManager.activeAccount != nil
-        else { return }
+        guard alwaysOn, signedIn else { return }
 
         await updateConnectionStatus()
         guard !isOnDemandEnabled else { return }
@@ -1024,6 +1166,10 @@ class TunnelManager: NSObject, ObservableObject {
 
         guard let manager = tunnelManager else {
             os_log("updateOnDemandSettings: VPN configuration isn't ready", log: logger, type: .error)
+            return
+        }
+        guard !Self.isMDMConfiguration(manager) else {
+            os_log("updateOnDemandSettings: the MDM's VPN profile sets on-demand", log: logger, type: .info)
             return
         }
 
@@ -1107,8 +1253,9 @@ class TunnelManager: NSObject, ObservableObject {
         stopSocketPolling()
 
         // Disable on-demand so the OS does not immediately reconnect after a manual disconnect.
-        // Preference values (rules) are left intact in Config.
-        if manager.isOnDemandEnabled {
+        // Preference values (rules) are left intact in Config. Not on the MDM's configuration:
+        // its profile decides, and may start the tunnel again.
+        if manager.isOnDemandEnabled && !Self.isMDMConfiguration(manager) {
             manager.isOnDemandEnabled = false
             do {
                 try await manager.saveToPreferences()

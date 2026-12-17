@@ -73,7 +73,7 @@ class AuthManager: ObservableObject {
     /// and turns Always On on or off.
     private func applyManagedSettingsChange() async {
         await refreshOrganizations()
-        await tunnelManager?.applyManagedAlwaysOn(settingsChanged: true)
+        await tunnelManager?.applyManagedConnection(settingsChanged: true)
     }
 
     /// The organizations the app may use: all of them, or only the one the MDM set.
@@ -383,7 +383,7 @@ class AuthManager: ObservableObject {
                 tunnelManager.reloadSavedExitNode()
                 await tunnelManager.refreshExitNodes()
                 await tunnelManager.refreshProviderConfigurationIfOnDemandEnabled()
-                await tunnelManager.applyManagedAlwaysOn()
+                await tunnelManager.applyManagedConnection()
             }
         }.value
     }
@@ -507,8 +507,10 @@ class AuthManager: ObservableObject {
             return
         }
 
-        // Disconnect tunnel before switching accounts
+        // Disconnect tunnel before switching accounts. The MDM's VPN profile could start it
+        // again with the old account's session, so the tunnel forgets that first.
         if let tunnelManager = tunnelManager {
+            await tunnelManager.forgetMDMTunnelStartConfig()
             await tunnelManager.disconnect()
         }
 
@@ -632,6 +634,9 @@ class AuthManager: ObservableObject {
         
         // Fetch server info (non-fatal if it fails)
         await fetchServerInfo()
+
+        // Brings the MDM's VPN profile (or Always On) back up with the new account.
+        await tunnelManager?.applyManagedConnection()
     }
     
     private func fetchServerInfo() async {
@@ -907,6 +912,8 @@ class AuthManager: ObservableObject {
 
         // If deleting the active account, disconnect tunnel first
         if isActiveAccount, let tunnelManager = tunnelManager {
+            // The MDM's VPN profile could start the tunnel again with this session.
+            await tunnelManager.forgetMDMTunnelStartConfig()
             await tunnelManager.disconnect()
         }
 

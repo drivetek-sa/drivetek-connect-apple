@@ -20,7 +20,9 @@ struct OnDemandActivationSection: View {
 
     var body: some View {
         Section(header: Text("Connect Automatically On")) {
-            if managedSettings.alwaysOn {
+            if tunnelManager.usesMDMConfiguration {
+                mdmConfigurationRows
+            } else if managedSettings.alwaysOn {
                 managedAlwaysOnRows
             } else {
                 #if os(macOS)
@@ -50,14 +52,30 @@ struct OnDemandActivationSection: View {
     /// Shown instead of the choices when the MDM turned on Always On.
     @ViewBuilder
     private var managedAlwaysOnRows: some View {
+        lockedRow("Every Network")
+        footnote("Your organization manages this device and keeps Drivetek Connect connected on every network.")
+    }
+
+    /// Shown instead of the choices when the VPN configuration is the MDM's: its profile's
+    /// on-demand rules apply, and the app can't change them.
+    @ViewBuilder
+    private var mdmConfigurationRows: some View {
+        lockedRow(tunnelManager.hasOnDemandRules ? "Set by Your Organization" : "Off")
+        footnote("Your organization installed this device's VPN configuration, and its rules decide when Drivetek Connect connects.")
+    }
+
+    private func lockedRow(_ title: String) -> some View {
         HStack {
-            Text("Every Network")
+            Text(title)
             Spacer()
             Image(systemName: "lock.fill")
                 .foregroundColor(.secondary)
                 .accessibilityLabel("Set by your organization")
         }
-        Text("Your organization manages this device and keeps Drivetek Connect connected on every network.")
+    }
+
+    private func footnote(_ text: String) -> some View {
+        Text(text)
             #if os(macOS)
             .font(.system(size: 11))
             #else

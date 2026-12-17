@@ -92,6 +92,8 @@ struct MenuBarLabel: View {
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                 Task {
                     await tunnelManager.refreshProviderConfigurationIfOnDemandEnabled()
+                    // Picks up a VPN profile the MDM installed while the app was running.
+                    await tunnelManager.applyManagedConnection()
                 }
             }
     }

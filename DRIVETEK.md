@@ -223,17 +223,86 @@ on a Mac, install a `.mobileconfig` with the custom settings payload (System
 Settings → General → Device Management). A plain `defaults write` on the Mac
 isn't forced, so the app ignores it.
 
+### VPN profile from the MDM
+
+The MDM can also install the VPN configuration itself, with a VPN payload
+(`com.apple.vpn.managed`) for the app's tunnel. Its on-demand rules then
+decide when the tunnel runs, and with `OnDemandUserOverrideDisabled` the user
+can't turn it off in Settings. The app finds it among its configurations and
+uses it in place of its own (`TunnelManager.isMDMConfiguration`), but only
+when the payload's `VendorConfig` has **`managed`** set to true. Without that
+marker the app takes it for one it created and tries to change it.
+
+iOS and iPadOS:
+
+```xml
+<dict>
+  <key>PayloadType</key><string>com.apple.vpn.managed</string>
+  <key>PayloadIdentifier</key><string>com.example.vpn.drivetek-connect</string>
+  <key>PayloadUUID</key><string><!-- a new UUID --></string>
+  <key>PayloadVersion</key><integer>1</integer>
+  <key>UserDefinedName</key><string>Drivetek Connect</string>
+  <key>VPNType</key><string>VPN</string>
+  <key>VPNSubType</key><string>sa.drivetek.connect.ios</string>
+  <key>VPN</key>
+  <dict>
+    <key>RemoteAddress</key><string>connect.aloqaili.xyz</string>
+    <key>AuthenticationMethod</key><string>Password</string>
+    <key>ProviderBundleIdentifier</key><string>sa.drivetek.connect.ios.PacketTunnel</string>
+    <key>ProviderType</key><string>packet-tunnel</string>
+    <key>OnDemandEnabled</key><integer>1</integer>
+    <key>OnDemandRules</key>
+    <array><dict><key>Action</key><string>Connect</string></dict></array>
+    <key>OnDemandUserOverrideDisabled</key><true/>
+  </dict>
+  <key>VendorConfig</key>
+  <dict><key>managed</key><true/></dict>
+</dict>
+```
+
+macOS: the same, with `VPNSubType` `sa.drivetek.connect`,
+`ProviderBundleIdentifier` `sa.drivetek.connect.PacketTunnel` and
+`ProviderDesignatedRequirement`
+`anchor apple generic and identifier "sa.drivetek.connect.PacketTunnel" and certificate leaf[subject.OU] = "8747CCQ38T"`.
+Add a system extension policy (`com.apple.system-extension-policy`) that
+allows team `8747CCQ38T`'s `sa.drivetek.connect.PacketTunnel` as a network
+extension, so the user isn't asked to approve it.
+
+How it works:
+
+- The app never saves to that configuration: it can't, and the profile owns
+  its on-demand rules. Settings shows "Connect Automatically On" as set by the
+  organization, and Disconnect only stops the tunnel, which the rules may
+  start again.
+- A start the profile makes (its on-demand rules, or the VPN switch in
+  Settings) carries no credentials, so the tunnel keeps the start config the
+  app last connected with (`StoredStartConfig` in `PacketTunnelProvider.swift`:
+  a file only the extension can read, protected until the first unlock on
+  iOS). The app's own configurations keep theirs in the configuration, as
+  before.
+- So after the user signs in, the app starts the tunnel once when the profile
+  turns on-demand on (or `alwaysOn` is set), and again when the app opens if
+  it isn't running. Until then the profile's starts fail.
+- While the tunnel runs, the app sends it the current start config whenever
+  it would have saved one (org switch, exit node, launch), and has it forget
+  the config before logging out or switching accounts.
+
 What it doesn't do yet:
 
-- A user can still press Disconnect with `alwaysOn`; the next launch or
-  sign-in connects again. Only a VPN configuration installed by the MDM can
-  stop the user from turning the VPN off, and the app doesn't adopt one yet.
-- Before onboarding has added the VPN configuration, `alwaysOn` waits rather
-  than asking for it, so the first connection follows onboarding.
+- Without the MDM's VPN profile, a user can still press Disconnect with
+  `alwaysOn`; opening the app, a launch or a sign-in connects again.
+- Before onboarding (or the MDM) has added the VPN configuration, `alwaysOn`
+  waits rather than asking for it, so the first connection follows onboarding.
+- A tunnel that isn't running can't be told to forget its start config, so
+  after logging out while disconnected, the profile's next start tries the old
+  session, which the server has revoked, and fails.
 - Accounts signed in before the device was managed stay, even on another
   server; only new sign-ins are held to `serverURL`.
 - The device still signs in as a user with device login; there is no device
   enrollment key yet (the server would need one).
+- Not yet tried with a real MDM. It assumes the system lists the
+  profile-installed configuration among the app's own and doesn't let the app
+  change it; check both on a device.
 
 ## Build on terra
 
