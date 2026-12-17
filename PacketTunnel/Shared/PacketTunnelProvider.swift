@@ -182,8 +182,16 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
     }
     
     override func handleAppMessage(_ messageData: Data, completionHandler: ((Data?) -> Void)?) {
-        // Handle messages from the app if needed
-        completionHandler?(nil)
+        // The app asks how the exit node lock stands (ExitNodeLockMessage), as the extension
+        // enforces it: the app's own API calls may not get through while traffic is blocked.
+        let refresh = messageData == ExitNodeLockMessage.refresh
+        guard refresh || messageData == ExitNodeLockMessage.state, let tunnelAdapter else {
+            completionHandler?(nil)
+            return
+        }
+        tunnelAdapter.exitNodeLockState(refresh: refresh) { state in
+            completionHandler?(state.flatMap { try? JSONEncoder().encode($0) })
+        }
     }
     
     override func sleep(completionHandler: @escaping () -> Void) {

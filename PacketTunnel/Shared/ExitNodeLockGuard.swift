@@ -14,13 +14,14 @@ import os.log
 ///
 /// - polls olm's status (`getOlmStatus`) and selects the locked node again (`selectGateway`)
 ///   when olm isn't routing through it;
-/// - fetches the org's client settings at start, every 5 minutes (every minute while blocked
-///   or after a failed fetch), and when olm stops routing through the node, with the session
-///   token the start options already carry for olm (`userToken`);
+/// - fetches the org's client settings at start, every 5 minutes (every minute while blocked,
+///   unknown or after a failed fetch), when olm stops routing through the node, at once when
+///   olm switches orgs, and when the app asks (`refreshNow`), with the session token the start
+///   options already carry for olm (`userToken`);
 /// - tells `TunnelAdapter` when blocking traffic outside the tunnel starts or stops
 ///   (`onBlockingChanged`), and the user why traffic is blocked (a notification on iOS; the
-///   Mac's system extension runs as root, outside the user's session, so there it is logged and
-///   the app says why when it runs).
+///   Mac's system extension runs as root, outside the user's session, so there it is logged),
+///   and the app, which asks over provider messages (`state`).
 ///
 /// Everything runs on `queue`, the queue `TunnelAdapter` polls olm's network settings on.
 final class ExitNodeLockGuard {
@@ -34,8 +35,8 @@ final class ExitNodeLockGuard {
     /// runs, to notice an org switch.
     private static let statusPollInterval: TimeInterval = 2
     private static let unlockedPollEvery = 5
-    /// The least time between two settings fetches that a status poll asks for.
-    private static let minimumRefreshSpacing: TimeInterval = 30
+    /// The notification's identifier: one, so a newer reason replaces an older one.
+    private static let noticeIdentifier = "exit-node-lock-blocked"
 
     private let queue: DispatchQueue
     private var enforcer: ExitNodeLockEnforcer
@@ -46,7 +47,7 @@ final class ExitNodeLockGuard {
     private var statusTimer: DispatchSourceTimer?
     private var refreshTimer: DispatchSourceTimer?
     private var pollCount = 0
-    private var lastRefresh: TimeInterval?
+    private var spacing = ExitNodeLockRefreshSpacing()
     private var refreshInFlight = false
     /// The server refused the session token (expired or signed out): no more fetches.
     private var apiRefused = false
@@ -73,7 +74,10 @@ final class ExitNodeLockGuard {
         configuration.timeoutIntervalForRequest = 20
         configuration.timeoutIntervalForResource = 30
         configuration.waitsForConnectivity = false
-        session = URLSession(configuration: configuration)
+        // The session cookie is set by hand: refuse redirects that would carry it elsewhere.
+        session = URLSession(
+            configuration: configuration, delegate: SessionCookieRedirectGuard(),
+            delegateQueue: nil)
 
         #if os(iOS)
             let platform = "ios"
@@ -85,8 +89,10 @@ final class ExitNodeLockGuard {
 
         if enforcer.blocksOutsideTunnel {
             os_log(
-                "Exit node lock: the org locks its exit node; traffic outside the tunnel is blocked",
-                log: logger, type: .info)
+                "Exit node lock: %{public}@; traffic outside the tunnel is blocked", log: logger,
+                type: .info,
+                enforcer.lockKnown
+                    ? "the org locks its exit node" : "whether the org locks its exit node is unknown")
         }
         if api == nil {
             os_log(
@@ -104,6 +110,22 @@ final class ExitNodeLockGuard {
             timer.resume()
             statusTimer = timer
             scheduleRefresh(after: 0)
+        }
+    }
+
+    /// What the extension reports to the app, read on `queue`.
+    func state(completion: @escaping (ExitNodeLockState) -> Void) {
+        queue.async { [self] in completion(enforcer.state) }
+    }
+
+    /// The app switched orgs or saw the settings change: check olm's org and fetch the
+    /// settings now, whenever the last fetch was.
+    func refreshNow(completion: @escaping (ExitNodeLockState) -> Void) {
+        queue.async { [self] in
+            // Following olm to another org fetches by itself (orgChanged).
+            let followed = !stopped && (Self.readOlmStatus().map(followOrg(of:)) ?? false)
+            if !followed { perform([.refreshNow]) }
+            completion(enforcer.state)
         }
     }
 
@@ -125,16 +147,21 @@ final class ExitNodeLockGuard {
         pollCount += 1
         guard enforcer.locked || pollCount % Self.unlockedPollEvery == 0 else { return }
         guard let status = Self.readOlmStatus() else { return }
-
-        if let statusOrg = status.orgId, !statusOrg.isEmpty, statusOrg != orgId {
-            os_log(
-                "Exit node lock: olm switched to org %{public}@; following its settings",
-                log: logger, type: .info, statusOrg)
-            orgId = statusOrg
-            perform(enforcer.orgChanged())
-            return
-        }
+        if followOrg(of: status) { return }
         perform(enforcer.observe(now: ProcessInfo.processInfo.systemUptime, status: status))
+    }
+
+    /// Follows olm to the org it reports, when that is another one. Returns whether it was.
+    private func followOrg(of status: OlmLockStatus) -> Bool {
+        guard let statusOrg = status.orgId, !statusOrg.isEmpty, statusOrg != orgId else {
+            return false
+        }
+        os_log(
+            "Exit node lock: olm switched to org %{public}@; following its settings",
+            log: logger, type: .info, statusOrg)
+        orgId = statusOrg
+        perform(enforcer.orgChanged())
+        return true
     }
 
     private static func readOlmStatus() -> OlmLockStatus? {
@@ -180,12 +207,17 @@ final class ExitNodeLockGuard {
                 onBlockingChanged?()
             case .select(let siteResourceId, let siteIds):
                 selectGateway(siteResourceId: siteResourceId, siteIds: siteIds)
-            case .refresh:
-                refreshSoon()
+            case .refresh, .refreshNow:
+                let now = ProcessInfo.processInfo.systemUptime
+                if let delay = spacing.delay(for: action, now: now) {
+                    scheduleRefresh(after: delay)
+                }
             case .lookUp(let siteResourceId):
                 lookUp(siteResourceId: siteResourceId)
             case .notify(let problem):
                 notify(problem)
+            case .clearNotice:
+                clearNotice()
             }
         }
     }
@@ -198,9 +230,8 @@ final class ExitNodeLockGuard {
             content.title = ExitNodeLockProblem.title
             content.body = message
             content.sound = .default
-            // One identifier, so a newer reason replaces an older one.
             let request = UNNotificationRequest(
-                identifier: "exit-node-lock-blocked", content: content, trigger: nil)
+                identifier: Self.noticeIdentifier, content: content, trigger: nil)
             UNUserNotificationCenter.current().add(request) { [logger] error in
                 if let error {
                     os_log(
@@ -208,6 +239,15 @@ final class ExitNodeLockGuard {
                         type: .error, error.localizedDescription)
                 }
             }
+        #endif
+    }
+
+    private func clearNotice() {
+        os_log("Exit node lock: the reason for blocking no longer applies", log: logger, type: .info)
+        #if os(iOS)
+            let center = UNUserNotificationCenter.current()
+            center.removeDeliveredNotifications(withIdentifiers: [Self.noticeIdentifier])
+            center.removePendingNotificationRequests(withIdentifiers: [Self.noticeIdentifier])
         #endif
     }
 
@@ -223,18 +263,17 @@ final class ExitNodeLockGuard {
         refreshTimer = timer
     }
 
-    private func refreshSoon() {
-        let now = ProcessInfo.processInfo.systemUptime
-        if let lastRefresh, now - lastRefresh < Self.minimumRefreshSpacing { return }
-        scheduleRefresh(after: 0)
-    }
-
     private func refresh() {
-        guard !stopped, !refreshInFlight, !apiRefused, let api,
+        guard !stopped, !refreshInFlight else { return }
+        guard !apiRefused, let api,
             let url = ExitNodeLockAPI.settingsURL(base: api.baseURL, orgId: orgId)
-        else { return }
+        else {
+            // Nothing to fetch with: what was known stays, and without it traffic is blocked.
+            perform(enforcer.settingsFetchFailed())
+            return
+        }
         refreshInFlight = true
-        lastRefresh = ProcessInfo.processInfo.systemUptime
+        spacing.fetchStarted(now: ProcessInfo.processInfo.systemUptime)
         let requestedOrg = orgId
 
         get(url, api: api) { [weak self] statusCode, data, error in
@@ -247,30 +286,39 @@ final class ExitNodeLockGuard {
                     self.scheduleRefresh(after: 0)
                     return
                 }
-                var next = ExitNodeLockEnforcer.retryInterval
+                // By ExitNodeLockRule: only a 2xx answer lifts a known lock; without one known,
+                // the server's "route not found" 404 means unlocked and anything else blocks.
                 if let error {
                     os_log(
                         "Exit node lock: couldn't fetch the client settings: %{public}@",
                         log: self.logger, type: .error, error.localizedDescription)
+                    self.perform(self.enforcer.settingsFetchFailed())
                 } else {
                     do {
-                        let settings = try ExitNodeLockAPI.decodeSettings(
-                            statusCode: statusCode, data: data)
-                        self.perform(self.enforcer.applySettings(settings))
-                        next = self.enforcer.nextRefreshInterval
+                        switch try ExitNodeLockAPI.decodeSettings(statusCode: statusCode, data: data) {
+                        case .answered(let settings):
+                            self.perform(self.enforcer.applySettings(settings))
+                        case .noSettingsRoute:
+                            os_log(
+                                "Exit node lock: the server has no client settings route (HTTP 404)",
+                                log: self.logger, type: .info)
+                            self.perform(self.enforcer.applyNoSettingsRoute())
+                        }
                     } catch ExitNodeLockAPI.Failure.http(let code) where code == 401 || code == 403 {
                         os_log(
                             "Exit node lock: the server refused the session token (HTTP %d); the lock is no longer refreshed",
                             log: self.logger, type: .error, code)
                         self.apiRefused = true
+                        self.perform(self.enforcer.settingsFetchFailed())
                         return
                     } catch {
                         os_log(
                             "Exit node lock: couldn't read the client settings (HTTP %d): %{public}@",
                             log: self.logger, type: .error, statusCode, String(describing: error))
+                        self.perform(self.enforcer.settingsFetchFailed())
                     }
                 }
-                self.scheduleRefresh(after: next)
+                self.scheduleRefresh(after: self.enforcer.nextRefreshInterval)
             }
         }
     }

@@ -8,9 +8,9 @@ import Foundation
 
 // MARK: - Problems
 
-/// Why the exit node an organization locks can't be used. The tunnel must not route without
-/// it: a lock fails closed.
-nonisolated enum ExitNodeLockProblem: Equatable, Sendable {
+/// Why the exit node an organization locks can't be used, or why the lock can't be checked.
+/// The tunnel must not route without it: a lock fails closed.
+nonisolated enum ExitNodeLockProblem: Equatable, Codable, Sendable {
     /// The server says so (`exitNodeLockUnavailable`). `reason` is its code: `notGateway`,
     /// `disabled`, `noSites`, `noAccess`, a code added later, or nil.
     case unavailable(reason: String?)
@@ -22,12 +22,15 @@ nonisolated enum ExitNodeLockProblem: Equatable, Sendable {
     case lookupFailed
     /// Connected, but olm stopped routing through the node and it couldn't be selected again.
     case notInUse
+    /// The org's client settings couldn't be fetched and none were known for it, so whether it
+    /// locks its exit node is unknown (`ExitNodeLockRule`).
+    case settingsUnknown
 
     /// Title of the alert or notification that shows `message` or `blockingMessage`.
     static let title = "Exit Node Unavailable"
 
-    /// What the app tells the user when it refuses to connect or disconnects. The app has no
-    /// string catalog yet; this is its English text, as elsewhere.
+    /// What the app tells the user when it refuses to connect. The app has no string catalog
+    /// yet; this is its English text, as elsewhere.
     var message: String {
         switch self {
         case .unavailable(let reason):
@@ -48,43 +51,107 @@ nonisolated enum ExitNodeLockProblem: Equatable, Sendable {
         case .lookupFailed:
             return "Couldn't look up the exit node your organization requires, so Drivetek Connect won't connect. Check your connection and try again."
         case .notInUse:
-            return "Traffic stopped going through the exit node your organization requires, so Drivetek Connect disconnected. Connect again, or ask your administrator."
+            return "Traffic stopped going through the exit node your organization requires. Connect again, or ask your administrator."
+        case .settingsUnknown:
+            return "Couldn't check whether your organization requires an exit node. Check your connection and try again."
         }
     }
 
-    /// What the tunnel extension tells the user when it stays up but blocks internet traffic
-    /// (see `ExitNodeLockEnforcer`).
-    var blockingMessage: String {
-        let summary: String
+    /// The cause alone, without what Drivetek Connect does about it.
+    private var summary: String {
         switch self {
         case .unavailable(let reason):
             switch reason {
             case "notGateway":
-                summary = "Your organization requires an exit node that is no longer set up as one."
+                return "Your organization requires an exit node that is no longer set up as one."
             case "disabled":
-                summary = "Your organization requires an exit node that is disabled."
+                return "Your organization requires an exit node that is disabled."
             case "noSites":
-                summary = "Your organization requires an exit node that has no site."
+                return "Your organization requires an exit node that has no site."
             case "noAccess":
-                summary = "Your organization requires an exit node you don't have access to."
+                return "Your organization requires an exit node you don't have access to."
             default:
-                summary = "Your organization requires an exit node that is unavailable."
+                return "Your organization requires an exit node that is unavailable."
             }
         case .notListed:
-            summary = "Your organization requires an exit node this device can't use."
+            return "Your organization requires an exit node this device can't use."
         case .lookupFailed:
-            summary = "Couldn't look up the exit node your organization requires."
+            return "Couldn't look up the exit node your organization requires."
         case .notInUse:
-            summary = "Traffic stopped going through the exit node your organization requires."
+            return "Traffic stopped going through the exit node your organization requires."
+        case .settingsUnknown:
+            return "Couldn't check whether your organization requires an exit node."
         }
-        return summary
+    }
+
+    /// What the tunnel extension's notification says when it stays up but blocks internet
+    /// traffic (see `ExitNodeLockEnforcer`).
+    var blockingMessage: String {
+        summary
             + " Drivetek Connect blocks internet traffic until it can be used. Open the app to disconnect, or ask your administrator."
     }
 
+    /// What the app shows while the tunnel extension blocks traffic for this reason, next to a
+    /// Disconnect button.
+    var blockingStatus: String {
+        summary
+            + " Drivetek Connect blocks internet traffic until it can be used. Disconnect to use the internet without the VPN, or ask your administrator."
+    }
+
+    /// Whether Connect refuses to start for it: the server says the node can't be used, so a
+    /// tunnel could only block. A failed fetch or lookup starts the tunnel, whose extension
+    /// blocks traffic until it can check.
+    var refusesConnect: Bool {
+        switch self {
+        case .unavailable, .notListed: return true
+        case .lookupFailed, .notInUse, .settingsUnknown: return false
+        }
+    }
+
     /// Whether the server's answer (its settings or exit node list) is the cause, rather than
-    /// olm on this device. Selecting the node again can't help then.
+    /// olm on this device or an unanswered fetch. Selecting the node again can't help then.
     var isServerReported: Bool {
-        self != .notInUse
+        self != .notInUse && self != .settingsUnknown
+    }
+}
+
+// MARK: - The lock rule
+
+/// The one rule every Drivetek Connect app follows to learn an org's exit node lock from a
+/// `GET /org/:orgId/my-client-settings` fetch:
+///
+/// - A lock known for the org is lifted only by a successful (2xx) answer that says it is
+///   unlocked. Any error, timeout or 404 keeps it.
+/// - With nothing known for the org, the server's own JSON "route not found" 404 means a server
+///   without client settings, so unlocked; anything else leaves it unknown, which blocks
+///   (fails closed) until a fetch answers.
+nonisolated enum ExitNodeLockRule {
+    /// How a settings fetch ended.
+    enum Fetch: Equatable, Sendable {
+        /// A 2xx answer; `locked` is whether it locks the exit node.
+        case answered(locked: Bool)
+        /// The server's own JSON "route not found" 404 (`ExitNodeLockAPI.isRouteNotFound`).
+        case noSettingsRoute
+        /// Anything else: a network error, a timeout, another status or body.
+        case failed
+    }
+
+    /// Whether the org locks its exit node after `fetch`, from what was known before
+    /// (`known`: nil when nothing was). nil: unknown, which blocks like a lock.
+    static func state(after fetch: Fetch, known: Bool?) -> Bool? {
+        switch fetch {
+        case .answered(let locked):
+            return locked
+        case .noSettingsRoute:
+            return known == true ? true : false
+        case .failed:
+            return known
+        }
+    }
+
+    /// Whether traffic must be blocked outside the tunnel in `state`.
+    static func blocks(_ state: Bool?) -> Bool {
+        state != false
     }
 }
 
@@ -127,8 +194,11 @@ nonisolated struct LockedGatewayWatch {
 /// Keys the app adds to the tunnel's start options (`startVPNTunnel` and the on-demand start
 /// config in `providerConfiguration`) for the extension's enforcement.
 nonisolated enum ExitNodeLockOptions {
-    /// NSNumber (Bool): the org locks its exit node, which `gatewaySiteResourceId` and
-    /// `gatewaySiteIds` name. Absent when unlocked.
+    /// NSNumber (Bool): whether the org locks its exit node, as the app last learned it. When
+    /// true, `gatewaySiteResourceId` and `gatewaySiteIds` name the node, or are absent while it
+    /// can't be used (the extension then blocks and looks it up itself). Absent when the app
+    /// has never learned it for the org (and in start configs saved by builds before this):
+    /// unknown, which blocks until the extension's first fetch answers (`ExitNodeLockRule`).
     static let lockedKey = "exitNodeLocked"
     /// NSString: the session cookie's name, when the config overrides it.
     static let sessionCookieNameKey = "sessionCookieName"
@@ -163,8 +233,17 @@ nonisolated enum ExitNodeLockAPI {
         let siteIds: [Int]
     }
 
+    /// A settings fetch that the server answered as the lock rule reads it.
+    enum SettingsAnswer: Equatable, Sendable {
+        /// A 2xx answer: the org's settings, or nil when it manages none.
+        case answered(Settings?)
+        /// The server's own JSON "route not found" 404: a server without client settings.
+        case noSettingsRoute
+    }
+
     enum Failure: Error, Equatable {
-        /// An HTTP status outside 2xx (other than the 404 `decodeSettings` accepts).
+        /// An HTTP status outside 2xx (other than the route-not-found 404 `decodeSettings`
+        /// reports as `noSettingsRoute`).
         case http(Int)
         /// The server's envelope says the request failed.
         case rejected(String?)
@@ -176,6 +255,16 @@ nonisolated enum ExitNodeLockAPI {
 
     private struct Envelope<T: Decodable>: Decodable {
         let data: T?
+        let success: Bool?
+        let error: Bool?
+        let message: String?
+    }
+
+    /// The start of the message the server's `notFoundMiddleware` sends for an API path no
+    /// route handles.
+    static let routeNotFoundMessagePrefix = "The requests url is not found"
+
+    private struct ErrorEnvelope: Decodable {
         let success: Bool?
         let error: Bool?
         let message: String?
@@ -217,12 +306,48 @@ nonisolated enum ExitNodeLockAPI {
         )
     }
 
-    /// The settings the org manages for the user, or nil when it manages none. A 404 means the
-    /// same (servers that predate client settings), as in `APIClient.getMyClientSettings`.
-    static func decodeSettings(statusCode: Int, data: Data) throws -> Settings? {
-        if statusCode == 404 { return nil }
+    /// The settings fetch's answer: the settings the org manages for the user (nil when it
+    /// manages none), or the server's own "route not found" 404 (a server that predates client
+    /// settings). Any other status or body throws: what it means for the lock depends on what
+    /// was known (`ExitNodeLockRule`). `APIClient.getMyClientSettings` reads it the same way.
+    static func decodeSettings(statusCode: Int, data: Data) throws -> SettingsAnswer {
+        if isRouteNotFound(statusCode: statusCode, data: data) { return .noSettingsRoute }
         let envelope: Envelope<SettingsData> = try decode(statusCode: statusCode, data: data)
-        return envelope.data?.settings
+        return .answered(envelope.data?.settings)
+    }
+
+    /// Whether this is the server's own JSON error for an API path no route handles (its
+    /// `notFoundMiddleware`), rather than a 404 from a proxy, a missing org or anything else.
+    static func isRouteNotFound(statusCode: Int, data: Data) -> Bool {
+        guard statusCode == 404,
+            let envelope = try? JSONDecoder().decode(ErrorEnvelope.self, from: data),
+            envelope.error == true || envelope.success == false
+        else { return false }
+        return isRouteNotFoundMessage(envelope.message)
+    }
+
+    /// Whether `message` (an error envelope's) is the server's "route not found" message.
+    static func isRouteNotFoundMessage(_ message: String?) -> Bool {
+        message?.hasPrefix(routeNotFoundMessagePrefix) == true
+    }
+
+    /// Whether a request that carries the session cookie may follow a redirect from `original`
+    /// to `target`: only to HTTPS on the same host and port (an upgrade from HTTP on the
+    /// default ports counts). The cookie is set by hand, so URLSession would send it anywhere.
+    static func allowsRedirect(from original: URL, to target: URL) -> Bool {
+        guard target.scheme?.lowercased() == "https",
+            let fromHost = original.host?.lowercased(), !fromHost.isEmpty,
+            target.host?.lowercased() == fromHost
+        else { return false }
+        let targetPort = target.port ?? 443
+        switch original.scheme?.lowercased() {
+        case "https":
+            return targetPort == (original.port ?? 443)
+        case "http":
+            return (original.port ?? 80) == 80 && targetPort == 443
+        default:
+            return false
+        }
     }
 
     /// One page of the org's exit nodes, keeping only those that can carry traffic (gateway
@@ -248,6 +373,25 @@ nonisolated enum ExitNodeLockAPI {
             throw Failure.rejected(envelope.message)
         }
         return envelope
+    }
+}
+
+/// Refuses, for requests that carry a `Cookie` header (the session token, set by hand), every
+/// redirect `ExitNodeLockAPI.allowsRedirect` doesn't allow; the redirect response is then the
+/// answer. The app's `APIClient` and the extension's settings fetches use it as their
+/// URLSession's delegate.
+nonisolated final class SessionCookieRedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest
+    ) async -> URLRequest? {
+        guard let original = task.originalRequest,
+            original.value(forHTTPHeaderField: "Cookie") != nil
+        else { return request }
+        guard let from = original.url, let to = request.url,
+            ExitNodeLockAPI.allowsRedirect(from: from, to: to)
+        else { return nil }
+        return request
     }
 }
 
@@ -315,47 +459,110 @@ nonisolated enum ExitNodeLockAction: Equatable, Sendable {
     /// Ask olm to route through this exit node, with these of its sites (those olm has peers
     /// for). Report the result with `selectFinished`.
     case select(siteResourceId: Int, siteIds: [Int])
-    /// Fetch the client settings now: an administrator may have changed the lock. Report the
-    /// result with `applySettings`.
+    /// Fetch the client settings soon (`ExitNodeLockRefreshSpacing` may put it off): an
+    /// administrator may have changed the lock. Report the result with `applySettings`,
+    /// `applyNoSettingsRoute` or `settingsFetchFailed`.
     case refresh
+    /// Fetch the client settings now, whenever the last fetch was: what was known no longer
+    /// applies (olm switched orgs).
+    case refreshNow
     /// Look up this exit node's sites in the org's exit node list. Report the result with
     /// `applyLookup`.
     case lookUp(siteResourceId: Int)
     /// Traffic is blocked for this reason; tell the user.
     case notify(ExitNodeLockProblem)
+    /// The reason last notified no longer applies; withdraw it.
+    case clearNotice
+}
+
+/// When the extension fetches the client settings for a `refresh` or `refreshNow`.
+nonisolated struct ExitNodeLockRefreshSpacing {
+    /// The least time between two fetches that a `refresh` asks for.
+    static let minimum: TimeInterval = 30
+
+    /// When the last fetch started (seconds of uptime), nil before the first.
+    private(set) var lastFetch: TimeInterval?
+
+    /// The delay before fetching for `action` at `now`, or nil to leave it to the fetch
+    /// already scheduled. `refreshNow` always fetches at once.
+    func delay(for action: ExitNodeLockAction, now: TimeInterval) -> TimeInterval? {
+        switch action {
+        case .refreshNow:
+            return 0
+        case .refresh:
+            if let lastFetch, now - lastFetch < Self.minimum { return nil }
+            return 0
+        default:
+            return nil
+        }
+    }
+
+    mutating func fetchStarted(now: TimeInterval) {
+        lastFetch = now
+    }
+}
+
+/// What the extension reports to the app about the lock (provider message
+/// `ExitNodeLockMessage.state`), so the app shows the extension's reason rather than guessing
+/// from its own API calls, which may not get through while traffic is blocked.
+nonisolated struct ExitNodeLockState: Codable, Equatable, Sendable {
+    /// Every route goes into the tunnel: the org locks its exit node, or whether it does is
+    /// unknown.
+    var blocksOutsideTunnel: Bool
+    /// Whether the org's lock is known (from the start options or a fetch).
+    var lockKnown: Bool
+    /// The node the extension routes through, nil while none is known to be usable.
+    var siteResourceId: Int?
+    /// Why traffic is blocked, when it is for a known reason.
+    var problem: ExitNodeLockProblem?
+}
+
+/// The provider messages the app sends the extension about the lock (`handleAppMessage`).
+nonisolated enum ExitNodeLockMessage {
+    /// Answered with `ExitNodeLockState` as JSON.
+    static let state = Data("drivetek.exitNodeLock.state".utf8)
+    /// Check olm's org and fetch the client settings now (the app switched orgs or saw the
+    /// settings change); answered like `state`.
+    static let refresh = Data("drivetek.exitNodeLock.refresh".utf8)
 }
 
 /// The tunnel extension's own enforcement of an org's exit node lock, so it holds while the app
 /// isn't running (on-demand and Always On starts, an administrator's change while the app is
 /// closed).
 ///
-/// While the org locks its exit node, the extension routes all traffic into the tunnel
-/// (`blocksOutsideTunnel`, applied by `LockedTunnelRoutes`), whatever olm's gateway state is:
-/// WireGuard drops whatever no site's AllowedIPs claim, so traffic is blocked, not sent outside
-/// the tunnel, until olm routes through the locked node. On top of that this:
+/// While the org locks its exit node, or whether it does is unknown, the extension routes all
+/// traffic into the tunnel (`blocksOutsideTunnel`, applied by `LockedTunnelRoutes`), whatever
+/// olm's gateway state is: WireGuard drops whatever no site's AllowedIPs claim, so traffic is
+/// blocked, not sent outside the tunnel, until olm routes through the locked node. On top of
+/// that this:
 ///
 /// - selects the locked node again when olm hasn't routed through it for the grace period
 ///   (`observe`, `selectFinished`), and calls traffic blocked (`notInUse`) after
 ///   `selectFailuresBeforeNotInUse` failed tries;
-/// - follows the server's settings (`applySettings`): a lock that is lifted stops the blocking,
-///   one that is added or moved to another node starts it and looks the node up
-///   (`applyLookup`), and one the server reports unavailable keeps blocking.
+/// - follows the server's settings by `ExitNodeLockRule`: only a 2xx answer that says unlocked
+///   lifts a known lock (`applySettings`); one that is added or moved to another node starts
+///   the blocking and looks the node up (`applyLookup`); one the server reports unavailable
+///   keeps blocking. Without a known lock, the server's "route not found" 404 means unlocked
+///   (`applyNoSettingsRoute`) and a failed fetch blocks (`settingsFetchFailed`).
 ///
 /// It never stops the tunnel. A system start (on-demand, Always On) that stopped itself would
 /// be started again by the system at once, over and over, with traffic going out directly
-/// between tries; staying up and blocking is the fail-closed state. The app, when it runs,
-/// disconnects with the reason and turns on-demand off.
+/// between tries; staying up and blocking is the fail-closed state. The app shows the reason
+/// (`state`) and offers Disconnect; it never disconnects for the lock by itself.
 nonisolated struct ExitNodeLockEnforcer {
     /// Failed tries to select the locked node, one per grace period, before traffic counts as
     /// blocked (`notInUse`) and the user is told.
     static let selectFailuresBeforeNotInUse = 3
-    /// How often to fetch the client settings while all is well, and while blocked or after a
-    /// failed fetch.
+    /// How often to fetch the client settings while all is well, and while blocked, unknown or
+    /// after a failed fetch.
     static let refreshInterval: TimeInterval = 300
     static let retryInterval: TimeInterval = 60
 
-    /// The org locks its exit node.
+    /// Every route goes into the tunnel: the org locks its exit node, or (`lockKnown` false)
+    /// whether it does is unknown.
     private(set) var locked: Bool
+    /// Whether `locked` is known for the org, rather than assumed.
+    private(set) var lockKnown: Bool
     /// The node to route through, nil while none is known to be usable.
     private(set) var target: ExitNodeLockTarget?
     /// Why traffic is blocked, when it is for a known reason.
@@ -367,28 +574,36 @@ nonisolated struct ExitNodeLockEnforcer {
     private var selectWhenLive = false
     private var pendingLookup: Int?
 
-    /// From the start options: `locked` with the node they name.
+    /// From the start options: `locked` with the node they name; `locked` nil when the app
+    /// didn't know (unknown, which blocks until a fetch answers). A lock without the node's
+    /// sites starts without a target; the first fetch looks the node up.
     init(
-        locked: Bool, siteResourceId: Int?, siteIds: [Int],
+        locked: Bool?, siteResourceId: Int?, siteIds: [Int],
         gracePeriod: TimeInterval = LockedGatewayWatch.defaultGracePeriod
     ) {
-        self.locked = locked
+        self.locked = ExitNodeLockRule.blocks(locked)
+        lockKnown = locked != nil
         watch = LockedGatewayWatch(gracePeriod: gracePeriod)
-        if locked, let siteResourceId, siteResourceId > 0, !siteIds.isEmpty {
+        if locked == true, let siteResourceId, siteResourceId > 0, !siteIds.isEmpty {
             target = ExitNodeLockTarget(siteResourceId: siteResourceId, siteIds: siteIds)
-        } else if locked {
-            // The app never starts a locked tunnel without the node; refuse to guess.
-            problem = .unavailable(reason: nil)
         }
     }
 
     /// Whether every route goes into the tunnel. True whenever the org locks its exit node,
-    /// whether or not olm routes through it yet.
+    /// or whether it does is unknown, whether or not olm routes through it yet.
     var blocksOutsideTunnel: Bool { locked }
+
+    /// What the extension reports to the app.
+    var state: ExitNodeLockState {
+        ExitNodeLockState(
+            blocksOutsideTunnel: locked, lockKnown: lockKnown,
+            siteResourceId: target?.siteResourceId, problem: problem)
+    }
 
     /// How long until the next settings fetch.
     var nextRefreshInterval: TimeInterval {
-        problem != nil || (locked && target == nil) ? Self.retryInterval : Self.refreshInterval
+        problem != nil || !lockKnown || (locked && target == nil)
+            ? Self.retryInterval : Self.refreshInterval
     }
 
     /// Records one olm status poll (`now` in seconds of uptime).
@@ -403,8 +618,7 @@ nonisolated struct ExitNodeLockEnforcer {
             watch.reset()
             failedSelects = 0
             selectWhenLive = false
-            if problem == .notInUse { problem = nil }
-            return []
+            return problem == .notInUse ? clearProblem() : []
         }
         // The server says the node can't be used: selecting it can't help.
         if problem?.isServerReported == true {
@@ -437,19 +651,20 @@ nonisolated struct ExitNodeLockEnforcer {
         return selectFailed()
     }
 
-    /// Records a settings fetch: the org's settings, or nil when it manages none.
+    /// Records a 2xx settings answer: the org's settings, or nil when it manages none. The
+    /// only answer that lifts a lock.
     mutating func applySettings(_ settings: ExitNodeLockAPI.Settings?) -> [ExitNodeLockAction] {
+        lockKnown = true
         guard let settings, settings.exitNodeLocked == true else {
             guard locked else { return [] }
-            // The lock was lifted: olm's own routes apply again.
+            // The lock was lifted (or there never was one): olm's own routes apply again.
             locked = false
             target = nil
-            problem = nil
             pendingLookup = nil
             failedSelects = 0
             selectWhenLive = false
             watch.reset()
-            return [.applyRoutes]
+            return [.applyRoutes] + clearProblem()
         }
 
         var actions: [ExitNodeLockAction] = []
@@ -464,11 +679,11 @@ nonisolated struct ExitNodeLockEnforcer {
             return actions + setProblem(.unavailable(reason: nil))
         }
         if let target, target.siteResourceId == resourceId {
-            if problem?.isServerReported == true {
+            if let problem, problem.isServerReported {
                 // Usable again.
-                problem = nil
                 failedSelects = 0
                 selectWhenLive = true
+                return actions + clearProblem()
             }
             return actions
         }
@@ -477,6 +692,27 @@ nonisolated struct ExitNodeLockEnforcer {
         target = nil
         pendingLookup = resourceId
         return actions + [.lookUp(siteResourceId: resourceId)]
+    }
+
+    /// Records the server's own "route not found" 404 (a server without client settings):
+    /// unlocked, unless a lock is known, which a 404 never lifts.
+    mutating func applyNoSettingsRoute() -> [ExitNodeLockAction] {
+        let after = ExitNodeLockRule.state(
+            after: .noSettingsRoute, known: lockKnown ? locked : nil)
+        guard after == false else { return settingsFetchFailed() }
+        return applySettings(nil)
+    }
+
+    /// Records a settings fetch that failed (an error, a timeout, another status, the session
+    /// refused). What was known stays; without it, traffic is blocked until a fetch answers.
+    mutating func settingsFetchFailed() -> [ExitNodeLockAction] {
+        guard !lockKnown else { return [] }
+        var actions: [ExitNodeLockAction] = []
+        if !locked {
+            locked = true
+            actions.append(.applyRoutes)
+        }
+        return actions + setProblem(.settingsUnknown)
     }
 
     /// Records a `lookUp`: the org's usable exit nodes, or nil when the list couldn't be
@@ -494,24 +730,23 @@ nonisolated struct ExitNodeLockEnforcer {
             })
         else { return setProblem(.notListed) }
         target = ExitNodeLockTarget(siteResourceId: gateway.siteResourceId, siteIds: gateway.siteIds)
-        problem = nil
         failedSelects = 0
         selectWhenLive = true
         watch.reset()
-        return []
+        return clearProblem()
     }
 
-    /// olm moved to another org (an org switch in the app while connected). The lock the
-    /// extension knew was the old org's: keep blocking if it did, forget its node, and fetch
-    /// the new org's settings.
+    /// olm moved to another org (an org switch in the app while connected). What the extension
+    /// knew was the old org's: keep blocking if it did, forget its node, count the new org's
+    /// lock as unknown, and fetch its settings at once (a failed fetch then blocks).
     mutating func orgChanged() -> [ExitNodeLockAction] {
+        lockKnown = false
         target = nil
-        problem = nil
         pendingLookup = nil
         failedSelects = 0
         selectWhenLive = false
         watch.reset()
-        return [.refresh]
+        return clearProblem() + [.refreshNow]
     }
 
     private mutating func selectFailed() -> [ExitNodeLockAction] {
@@ -524,5 +759,11 @@ nonisolated struct ExitNodeLockEnforcer {
         guard problem != new else { return [] }
         problem = new
         return [.notify(new)]
+    }
+
+    private mutating func clearProblem() -> [ExitNodeLockAction] {
+        guard problem != nil else { return [] }
+        problem = nil
+        return [.clearNotice]
     }
 }
