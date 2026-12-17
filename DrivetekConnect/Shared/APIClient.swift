@@ -523,8 +523,31 @@ class APIClient: ObservableObject {
         return try parseResponse(data, response)
     }
     
+    // MARK: - Device enrollment (Drivetek)
+
+    /// Presents the MDM's client enrollment key for this device's olm in `orgId`
+    /// (`POST /drivetek/device/enroll`, Drivetek's server only; a stock server answers 404).
+    /// Its 401 means the key was refused, not the session, so this doesn't go through
+    /// `parseResponse`, which would sign the user out.
+    func enrollDevice(olmId: String, orgId: String, enrollmentKey: String) async throws
+        -> EnrollDeviceResponse
+    {
+        let bodyData = try JSONEncoder().encode(
+            EnrollDeviceRequest(olmId: olmId, orgId: orgId, enrollmentKey: enrollmentKey))
+        let (data, response) = try await makeRequest(
+            method: "POST", path: "/drivetek/device/enroll", body: bodyData)
+        guard (200...299).contains(response.statusCode) else {
+            let message = (try? JSONDecoder().decode(APIResponse<EmptyResponse>.self, from: data))?
+                .message
+            throw APIError.httpError(response.statusCode, message)
+        }
+        let decoded = try JSONDecoder().decode(APIResponse<EnrollDeviceResponse>.self, from: data)
+        guard let result = decoded.data else { throw APIError.invalidResponse }
+        return result
+    }
+
     // MARK: - Organization
-    
+
     func getOrg(orgId: String) async throws -> GetOrgResponse {
         let (data, response) = try await makeRequest(method: "GET", path: "/org/\(orgId)")
         return try parseResponse(data, response)

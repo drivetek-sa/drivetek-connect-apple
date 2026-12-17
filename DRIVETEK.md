@@ -184,7 +184,7 @@ nothing set, the app behaves as before.
 
 The key names are the set every Drivetek Connect app shares (section 5.2 of
 the server's directory and MDM design). This app reads these of them; the
-others (`identityProviderId`, `enrollmentKey`, `killSwitch`, …) are ignored
+others (`identityProviderId`, `killSwitch`, `expectedUser`, …) are ignored
 until it supports them.
 
 | Key | Type | Effect |
@@ -197,6 +197,28 @@ until it supports them.
 | `alwaysOn` | boolean, default `false` | Connects on demand on every network once the user is signed in. Settings shows a locked "Every Network" row under "Connect Automatically On" instead of the choices. Turning it off goes back to the user's own choice. |
 | `autoUpdate` | `app` or `off`, default `app` | macOS: `off` doesn't start Sparkle and hides "Check for Updates…", so the MDM decides the version. Read at launch. |
 | `allowSignOut` | boolean, default `true` | `false` hides Log Out and removing accounts. Not in the shared set yet. |
+| `enrollmentKey` | string | A client enrollment key from the organization's server (below). After signing in, the app enrolls this device with it. |
+
+**Enrollment key.** Drivetek's server gives each organization client
+enrollment keys (`<keyId>.<secret>`, made by an org admin with
+`POST /org/:orgId/client-enrollment-keys`; the server's `DRIVETEK.md`,
+"Client enrollment keys"). With `enrollmentKey` set, the app presents it once
+per device and organization, after signing in, when the organization changes
+and when the managed settings change: `POST /drivetek/device/enroll` with the
+device's olm ID, the organization and the key
+(`AuthManager.enrollDeviceIfManaged`). The server records the device as
+enrolled and, if the key has automatic approval, approves a device that waits
+for an admin, before the tunnel connects. A device that's already enrolled
+doesn't use the key again. The app remembers successful enrollments (user
+defaults `sa.drivetek.connect.enrolledDevices`). A refused key is tried again
+at the next launch; a network error, rate limit or server error at the next of
+those moments. A failure never signs the user out or stops connecting. A stock
+server has no such route and answers 404, which the app logs.
+
+The app reports the outcome to the MDM as managed app feedback
+(`com.apple.feedback.managed`): `enrolled`, `organizationId`,
+`approvalState`, `lastError` and `reportedAt`. The key is a secret: the log
+says only whether it is set.
 
 Booleans may also arrive as `1`/`0` or the strings `"true"`/`"false"`, since
 MDMs differ. The app reads changes while it runs, apart from `autoUpdate`.
@@ -308,8 +330,9 @@ What it doesn't do yet:
   session, which the server has revoked, and fails.
 - Accounts signed in before the device was managed stay, even on another
   server; only new sign-ins are held to a locked `serverUrl`.
-- The device still signs in as a user with device login; there is no device
-  enrollment key yet (the server would need one).
+- The device still signs in as a user with device login: an enrollment key
+  marks a device as installed through the organization's channel and can
+  approve it, but it doesn't sign anyone in.
 - Not yet tried with a real MDM. It assumes the system lists the
   profile-installed configuration among the app's own and doesn't let the app
   change it; check both on a device.

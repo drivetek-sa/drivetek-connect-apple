@@ -353,6 +353,24 @@ struct CreateOlmResponse: Codable {
     let secret: String
 }
 
+/// `POST /drivetek/device/enroll` (Drivetek's server: client enrollment keys).
+struct EnrollDeviceRequest: Codable {
+    let olmId: String
+    let orgId: String
+    let enrollmentKey: String
+}
+
+struct EnrollDeviceResponse: Codable {
+    let clientId: Int
+    let orgId: String
+    let enrollmentKeyId: String?
+    let enrolledAt: String?
+    /// True when this request enrolled the device; false when it already was.
+    let newlyEnrolled: Bool
+    /// "pending", "approved", "denied", or nil when the org doesn't require approval.
+    let approvalState: String?
+}
+
 struct RecoverOlmRequest: Codable {
     let platformFingerprint: String
 }
