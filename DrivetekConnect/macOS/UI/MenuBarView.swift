@@ -1194,7 +1194,7 @@ struct MoreSubmenu: View {
 
         MenuSectionHeader(title: "Version \(appVersion)")
         // The MDM can take over updates (see `DrivetekConnectApp.init`).
-        if ManagedSettings.shared.allowUpdates {
+        if ManagedSettings.shared.allowsAppUpdates {
             MenuItem(title: "Check for Updates…") {
                 checkForUpdates()
             }

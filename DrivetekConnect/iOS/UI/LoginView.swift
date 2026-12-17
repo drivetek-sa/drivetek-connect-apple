@@ -87,7 +87,7 @@ struct LoginView: View {
                     if !hostname.isEmpty {
                         // Remove middle hyphen from code (e.g., "XXXX-XXXX" -> "XXXXXXXX")
                         let codeWithoutHyphen = code.replacingOccurrences(of: "-", with: "")
-                        let username = accountManager.activeAccount?.email ?? authManager.currentUser?.username ?? authManager.currentUser?.email ?? managedSettings.username ?? ""
+                        let username = accountManager.activeAccount?.email ?? authManager.currentUser?.username ?? authManager.currentUser?.email ?? managedSettings.loginHint ?? ""
                         let usernameEncoded = username.addingFormURLEncoding
                         let autoOpenURL = "\(hostname)/auth/login/device?code=\(codeWithoutHyphen)&user=\(usernameEncoded)"
                         openBrowser(url: autoOpenURL)
@@ -123,14 +123,15 @@ struct LoginView: View {
 
     @ViewBuilder
     private var hostingSelectionView: some View {
-        if let managedServer = managedSettings.serverURL {
+        if let managedServer = managedSettings.serverUrl {
             managedServerView(managedServer)
         } else {
             hostingOptionsView
         }
     }
 
-    /// The only server the MDM allows, in place of the choice.
+    /// The server the MDM set, in place of the choice. Without `lockServer`, another server
+    /// can still be entered.
     private func managedServerView(_ server: String) -> some View {
         VStack(spacing: 16) {
             Button(action: {
@@ -157,10 +158,34 @@ struct LoginView: View {
             }
             .buttonStyle(.plain)
 
-            Text("Your organization manages this device and set the server.")
-                .font(.footnote)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
+            if !managedSettings.lockServer {
+                Button(action: {
+                    hostingOption = .selfHosted
+                    selfHostedURL = ""
+                }) {
+                    HStack {
+                        Text("Another server")
+                            .font(.headline)
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .foregroundColor(.secondary)
+                            .font(.caption)
+                    }
+                    .padding()
+                    .background(Color(.systemGray5))
+                    .cornerRadius(24)
+                }
+                .buttonStyle(.plain)
+            }
+
+            Text(
+                managedSettings.lockServer
+                    ? "Your organization manages this device and set the server."
+                    : "Your organization manages this device and suggests this server."
+            )
+            .font(.footnote)
+            .foregroundColor(.secondary)
+            .multilineTextAlignment(.center)
         }
     }
 
@@ -235,7 +260,7 @@ struct LoginView: View {
                         .background(Color(.systemGray5))
                         .cornerRadius(24)
                         // The MDM set the server.
-                        .disabled(managedSettings.serverURL != nil)
+                        .disabled(managedSettings.lockedServerUrl != nil)
                 }
             } else {
                 VStack(spacing: 8) {
@@ -351,7 +376,7 @@ struct LoginView: View {
     }
 
     private func getCurrentHostname() -> String {
-        if let managedServer = managedSettings.serverURL {
+        if let managedServer = managedSettings.lockedServerUrl {
             return managedServer
         }
         if hostingOption == .drivetek {
@@ -377,7 +402,7 @@ struct LoginView: View {
 
         // Determine hostname to use for login
         let hostname: String?
-        if let managedServer = managedSettings.serverURL {
+        if let managedServer = managedSettings.lockedServerUrl {
             // The MDM allows only its server, whatever the screen offered.
             hostname = managedServer
         } else if hostingOption == .drivetek {

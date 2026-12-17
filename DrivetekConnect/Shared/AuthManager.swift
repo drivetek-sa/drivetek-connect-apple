@@ -69,16 +69,17 @@ class AuthManager: ObservableObject {
             }
     }
 
-    /// Applies new managed settings: lists only the managed organization and switches to it,
+    /// Applies new managed settings: with `lockOrganization`, lists only the managed
+    /// organization and switches to it,
     /// and turns Always On on or off.
     private func applyManagedSettingsChange() async {
         await refreshOrganizations()
         await tunnelManager?.applyManagedConnection(settingsChanged: true)
     }
 
-    /// The organizations the app may use: all of them, or only the one the MDM set.
+    /// The organizations the app may use: all of them, or only the one the MDM set and locked.
     private func visibleOrganizations(_ orgs: [Organization]) -> [Organization] {
-        guard let managedOrgId = managedSettings.organizationID else { return orgs }
+        guard let managedOrgId = managedSettings.lockedOrganizationId else { return orgs }
         let managed = orgs.filter { $0.orgId == managedOrgId }
         if managed.isEmpty {
             os_log(
@@ -336,11 +337,15 @@ class AuthManager: ObservableObject {
             }
         #endif
 
+        // A user who wasn't the active account just signed in, rather than the app restoring
+        // the session at launch: start in the organization the MDM set, if any.
+        let isNewSignIn = accountManager.activeAccount?.userId != user.userId
         currentUser = user
 
         let selectedOrgId: String
         do {
-            selectedOrgId = try await ensureOrgIsSelected()
+            selectedOrgId = try await ensureOrgIsSelected(
+                preferredOrgId: isNewSignIn ? managedSettings.organizationId : nil)
         } catch {
             os_log(
                 "Failed to ensure organization is selected: %{public}@", log: logger, type: .error,
@@ -464,7 +469,7 @@ class AuthManager: ObservableObject {
             {
                 // Current org still exists, update it to get latest info
                 currentOrg = updatedOrg
-            } else if managedSettings.organizationID != nil, let managedOrg = newOrgs.first,
+            } else if managedSettings.lockedOrganizationId != nil, let managedOrg = newOrgs.first,
                 managedOrgSwitchAttempted != managedOrg.orgId
             {
                 // The MDM set an organization the app isn't using yet. Tried once per org,
