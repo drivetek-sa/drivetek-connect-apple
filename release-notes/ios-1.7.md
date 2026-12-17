@@ -1,0 +1,3 @@
+- **Now in TestFlight.** Install Drivetek Connect from the TestFlight app; new builds arrive there automatically.
+- **"Drivetek" on the home screen.** The app's home-screen name was "Connect".
+- **Side by side on the foldable iPhone.** Unfolded, Home and the selected tab show next to each other.

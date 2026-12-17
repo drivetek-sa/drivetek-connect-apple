@@ -23,6 +23,9 @@ Standard library only; it signs the API token with the openssl command.
       still processing at --timeout. xcodebuild says "Upload
       succeeded" once Apple has the file, before processing; the first
       TestFlight upload (1.7, build 1070000) then failed with error 90129.
+  drivetek-asc.py whats-new --bundle-id ID --build N --file release-notes/ios-X.Y.md
+      Sets the build's "What to Test" in TestFlight, in the app's primary
+      language, from the release notes (Markdown list items become bullets).
 
 Only development certificates named "Created via API" are ever revoked; the
 ones Xcode on a Mac makes for a person, and every distribution certificate,
@@ -100,13 +103,17 @@ class ApiError(Exception):
         self.status = status
 
 
-def call(method, path, params=None):
-    """path is relative to the API, or a full URL (a page's links.next)."""
+def call(method, path, params=None, data=None):
+    """path is relative to the API, or a full URL (a page's links.next); data is
+    a JSON request body."""
     url = path if path.startswith("https://") else API + path
     if params:
         url += "?" + urllib.parse.urlencode(params)
-    req = urllib.request.Request(url, method=method,
-                                 headers={"Authorization": "Bearer " + token()})
+    headers = {"Authorization": "Bearer " + token()}
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+        data = json.dumps(data).encode()
+    req = urllib.request.Request(url, data=data, method=method, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=60) as resp:
             body = resp.read()
@@ -235,6 +242,52 @@ def cmd_wait_upload(args):
         time.sleep(30)
 
 
+# TestFlight shows "What to Test" as plain text, up to 4000 characters.
+WHATS_NEW_MAX = 4000
+
+
+def plain_notes(markdown):
+    """The release notes as TestFlight's plain text: list items become bullets,
+    bold and code marks go."""
+    out = []
+    for line in markdown.strip().splitlines():
+        stripped = line.strip()
+        if stripped.startswith(("- ", "* ")):
+            line = "• " + stripped[2:]
+        out.append(line.replace("**", "").replace("`", ""))
+    return "\n".join(out)
+
+
+def cmd_whats_new(args):
+    with open(args.file, encoding="utf-8") as f:
+        text = plain_notes(f.read())
+    if not text:
+        fail(f"{args.file} is empty")
+    if len(text) > WHATS_NEW_MAX:
+        fail(f"{args.file} is {len(text)} characters; TestFlight takes at most {WHATS_NEW_MAX}")
+    apps = call("GET", "/v1/apps", {"filter[bundleId]": args.bundle_id})["data"]
+    app = next((a for a in apps if a["attributes"]["bundleId"] == args.bundle_id), None)
+    if not app:
+        fail(f"App Store Connect has no app record for {args.bundle_id}")
+    locale = app["attributes"]["primaryLocale"]
+    builds = call("GET", "/v1/builds", {"filter[app]": app["id"], "filter[version]": args.build})["data"]
+    if not builds:
+        fail(f"App Store Connect has no build {args.build}")
+    build = builds[0]["id"]
+    existing = [loc for loc in call("GET", f"/v1/builds/{build}/betaBuildLocalizations")["data"]
+                if loc["attributes"]["locale"] == locale]
+    if existing:
+        call("PATCH", f"/v1/betaBuildLocalizations/{existing[0]['id']}",
+             data={"data": {"type": "betaBuildLocalizations", "id": existing[0]["id"],
+                            "attributes": {"whatsNew": text}}})
+    else:
+        call("POST", "/v1/betaBuildLocalizations",
+             data={"data": {"type": "betaBuildLocalizations",
+                            "attributes": {"locale": locale, "whatsNew": text},
+                            "relationships": {"build": {"data": {"type": "builds", "id": build}}}}})
+    print(f"Build {args.build}'s What to Test ({locale}):\n{text}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -254,6 +307,11 @@ def main():
     p.add_argument("--since", type=int, required=True, help="Unix time the upload started")
     p.add_argument("--timeout", type=int, default=3600, help="seconds")
     p.set_defaults(func=cmd_wait_upload)
+    p = sub.add_parser("whats-new")
+    p.add_argument("--bundle-id", required=True)
+    p.add_argument("--build", required=True)
+    p.add_argument("--file", required=True)
+    p.set_defaults(func=cmd_whats_new)
     args = parser.parse_args()
     args.func(args)
 

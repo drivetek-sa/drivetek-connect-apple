@@ -18,7 +18,8 @@
 # TestFlight: when the repository variable IOS_TESTFLIGHT is "true", the same
 # archive is also exported for App Store Connect and uploaded. The team's
 # internal testers get it through the TestFlight app with no review; an
-# external group can get it too, after Beta App Review. The step waits for App Store Connect to process it and fails if Apple rejects it. Xcode's
+# external group can get it too, after Beta App Review. Its "What to Test" is
+# release-notes/ios-X.Y.md, when the tag has one. The step waits for App Store Connect to process it and fails if Apple rejects it. Xcode's
 # automatic signing makes the cloud-managed distribution certificate and the
 # App Store profiles, which needs a key with the Admin role (or App Manager
 # with access to cloud-managed distribution certificates). It needs the App
@@ -308,6 +309,18 @@ jobs:
             *) exit "$status" ;;
           esac >> "$GITHUB_STEP_SUMMARY"
           echo "UPLOADED_TESTFLIGHT=true" >> "$GITHUB_ENV"
+          # TestFlight's "What to Test" for this build, from the release notes.
+          # The build is in TestFlight by now, so a problem here only warns.
+          notes="release-notes/ios-$VERSION.md"
+          if [ $status != 0 ]; then
+            echo "::warning::Build $BUILD_NUMBER isn't processed yet, so TestFlight's What to Test stays empty"
+          elif [ ! -s "$notes" ]; then
+            echo "::warning::No $notes: TestFlight's What to Test stays empty for build $BUILD_NUMBER"
+          else
+            python3 scripts/drivetek-asc.py whats-new \
+              --bundle-id sa.drivetek.connect.ios --build "$BUILD_NUMBER" --file "$notes" \
+              || echo "::warning::Couldn't set TestFlight's What to Test for build $BUILD_NUMBER"
+          fi
 
       - name: Keep the IPA (dry run)
         if: env.DRY_RUN == 'true'

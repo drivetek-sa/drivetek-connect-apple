@@ -245,6 +245,12 @@ developers enrolled as an organization) applies.
   App Store Connect to process the build (`scripts/drivetek-asc.py
   wait-upload`): Apple's errors fail the run, and if processing is still
   going at 45 minutes the run warns and the step summary says so.
+- "What to Test" for each build comes from `release-notes/ios-X.Y.md`
+  (Markdown list items become bullets; at most 4000 characters), set by
+  `scripts/drivetek-asc.py whats-new` once the build is processed. Commit it
+  before tagging: the run reads the tag's copy. Without it the run warns and
+  the field stays empty; the app's description and the feedback email
+  (t1nk33r@outlook.com since 17 Dec 2026) are set once in App Store Connect.
 - Turn it on: `gh variable set IOS_TESTFLIGHT -R t1nk333r/drivetek-connect-apple --body true`.
 
 ```sh
