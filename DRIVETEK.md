@@ -45,13 +45,13 @@ been built or run (see [macOS](#macos)).
 
 ## A locked exit node fails closed
 
-**Not yet built since the review fixes, never run on a device.** The first
-version built on terra (17 Dec 2026, Xcode 27.3: `scripts/test-exit-node-lock.sh`,
-`make build`, unsigned `xcodebuild build` of the `DrivetekConnect` (macOS) and
-`DrivetekConnectiOS` schemes). The changes below that follow the review (the
-lock rule, the extension owning the blocking, the server's addresses, the
-start-up retry, the redirect guard) haven't been compiled yet: terra was
-offline. Connecting against a server that locks the node is untested, and so
+**Built and unit-tested on terra, never run on a device.** On 18 Dec 2026
+(Xcode 27.3, Swift 6.4) `scripts/test-exit-node-lock.sh` passed (191 checks)
+and unsigned `xcodebuild build` of the `DrivetekConnect` (macOS) and
+`DrivetekConnectiOS` schemes succeeded, with no new warnings in the changed
+files. The redirect guard uses the completion-handler form of URLSession's
+redirect callback, because the async form crashes this compiler. Connecting
+against a server that locks the node is untested, and so
 is everything below that only a device shows (see [What remains](#what-remains)).
 
 An organization can lock the exit node in its client settings (`GET

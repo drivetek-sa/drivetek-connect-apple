@@ -379,15 +379,22 @@ nonisolated enum ExitNodeLockAPI {
 /// Refuses, for requests that carry a `Cookie` header (the session token, set by hand), every
 /// redirect `ExitNodeLockAPI.allowsRedirect` doesn't allow; the redirect response is then the
 /// answer. The app's `APIClient` and the extension's settings fetches use it as their
-/// URLSession's delegate.
+/// URLSession's delegate. It uses the completion-handler form of the redirect callback: the
+/// async form crashes the Swift 6.4 compiler while it emits the Objective-C thunk.
 nonisolated final class SessionCookieRedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
     func urlSession(
         _ session: URLSession, task: URLSessionTask,
-        willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest
-    ) async -> URLRequest? {
-        guard let original = task.originalRequest,
-            original.value(forHTTPHeaderField: "Cookie") != nil
-        else { return request }
+        willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+        completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        completionHandler(Self.redirect(from: task.originalRequest, to: request))
+    }
+
+    /// What a redirect from `original` to `request` becomes: `request`, or nil to refuse it.
+    static func redirect(from original: URLRequest?, to request: URLRequest) -> URLRequest? {
+        guard let original, original.value(forHTTPHeaderField: "Cookie") != nil else {
+            return request
+        }
         guard let from = original.url, let to = request.url,
             ExitNodeLockAPI.allowsRedirect(from: from, to: to)
         else { return nil }
