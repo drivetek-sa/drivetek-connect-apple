@@ -23,6 +23,10 @@ import os.log
 /// | `alwaysOn` | boolean, default false | Connects automatically on every network; the user can't change it. |
 /// | `autoUpdate` | `app` or `off`, default `app` | macOS: `off` turns off the app's own updates, so the MDM controls the version. Read at launch. |
 /// | `allowSignOut` | boolean, default true | False hides Log Out and removing accounts. Drivetek's Apple apps only. |
+/// | `enrollmentKey` | string | A client enrollment key: after signing in, the app enrolls this device in the organization with it (`AuthManager.enrollDeviceIfManaged`). |
+///
+/// The app reports how enrolling went back to the MDM as managed app feedback
+/// (`com.apple.feedback.managed`, see `reportEnrollment`).
 ///
 /// See "Managed devices (MDM)" in `DRIVETEK.md` for profile examples.
 final class ManagedSettings: ObservableObject {
@@ -38,15 +42,18 @@ final class ManagedSettings: ObservableObject {
         static let alwaysOn = "alwaysOn"
         static let autoUpdate = "autoUpdate"
         static let allowSignOut = "allowSignOut"
+        static let enrollmentKey = "enrollmentKey"
 
         static let all = [
             serverUrl, lockServer, organizationId, lockOrganization, loginHint, alwaysOn,
-            autoUpdate, allowSignOut,
+            autoUpdate, allowSignOut, enrollmentKey,
         ]
     }
 
     /// Where the system keeps an app's managed configuration in its user defaults.
     static let managedConfigurationKey = "com.apple.configuration.managed"
+    /// Where an app leaves feedback for its MDM to query.
+    static let managedFeedbackKey = "com.apple.feedback.managed"
 
     struct Values: Equatable {
         var serverUrl: String?
@@ -57,6 +64,7 @@ final class ManagedSettings: ObservableObject {
         var alwaysOn = false
         var autoUpdate: String?
         var allowSignOut = true
+        var enrollmentKey: String?
 
         /// Whether the MDM set anything at all.
         var isEmpty: Bool { self == Values() }
@@ -73,6 +81,7 @@ final class ManagedSettings: ObservableObject {
             alwaysOn = Self.bool(dictionary[Key.alwaysOn]) ?? false
             autoUpdate = Self.string(dictionary[Key.autoUpdate])?.lowercased()
             allowSignOut = Self.bool(dictionary[Key.allowSignOut]) ?? true
+            enrollmentKey = Self.string(dictionary[Key.enrollmentKey])
         }
 
         private static func string(_ value: Any?) -> String? {
@@ -132,6 +141,32 @@ final class ManagedSettings: ObservableObject {
     /// Whether the app updates itself (macOS: Sparkle), unless the MDM set `autoUpdate` to `off`.
     var allowsAppUpdates: Bool { values.autoUpdate != "off" }
     var allowSignOut: Bool { values.allowSignOut }
+    /// The client enrollment key `<keyId>.<secret>`; a secret, never logged.
+    var enrollmentKey: String? { values.enrollmentKey }
+
+    /// The public part of `enrollmentKey`, before the first dot.
+    var enrollmentKeyId: String? {
+        guard let key = values.enrollmentKey, let dot = key.firstIndex(of: ".") else {
+            return nil
+        }
+        return String(key[..<dot])
+    }
+
+    /// Leaves the enrollment's outcome for the MDM (managed app feedback): `enrolled`,
+    /// `organizationId`, `approvalState` and `lastError`, with the time.
+    func reportEnrollment(
+        enrolled: Bool, organizationId: String, approvalState: String? = nil,
+        error: String? = nil
+    ) {
+        var feedback: [String: Any] = [
+            "enrolled": enrolled,
+            "organizationId": organizationId,
+            "reportedAt": ISO8601DateFormatter().string(from: Date()),
+        ]
+        if let approvalState { feedback["approvalState"] = approvalState }
+        if let error { feedback["lastError"] = error }
+        defaults.set(feedback, forKey: Self.managedFeedbackKey)
+    }
 
     private let defaults: UserDefaults
     private var observer: NSObjectProtocol?
@@ -182,11 +217,12 @@ final class ManagedSettings: ObservableObject {
             return
         }
         os_log(
-            "Managed settings: server=%{public}@ lockServer=%{public}d org=%{public}@ lockOrganization=%{public}d loginHint=%{public}@ alwaysOn=%{public}d autoUpdate=%{public}@ allowSignOut=%{public}d",
+            "Managed settings: server=%{public}@ lockServer=%{public}d org=%{public}@ lockOrganization=%{public}d loginHint=%{public}@ alwaysOn=%{public}d autoUpdate=%{public}@ allowSignOut=%{public}d enrollmentKey=%{public}@",
             log: logger, type: .info,
             values.serverUrl ?? "-", values.serverUrl != nil && (values.lockServer ?? true) ? 1 : 0,
             values.organizationId ?? "-", values.lockOrganization ? 1 : 0,
             values.loginHint == nil ? "-" : "set", values.alwaysOn ? 1 : 0,
-            values.autoUpdate ?? "-", values.allowSignOut ? 1 : 0)
+            values.autoUpdate ?? "-", values.allowSignOut ? 1 : 0,
+            values.enrollmentKey == nil ? "-" : "set")
     }
 }

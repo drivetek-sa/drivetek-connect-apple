@@ -74,6 +74,7 @@ class AuthManager: ObservableObject {
     /// and turns Always On on or off.
     private func applyManagedSettingsChange() async {
         await refreshOrganizations()
+        await enrollDeviceIfManaged()
         await tunnelManager?.applyManagedConnection(settingsChanged: true)
     }
 
@@ -383,6 +384,9 @@ class AuthManager: ObservableObject {
             // system start does not keep the previous account's config.
             if let tunnelManager {
                 await ensureOlmCredentials(userId: user.userId)
+                // Before anything connects: enrolling can approve a device that would
+                // otherwise wait for an admin.
+                await enrollDeviceIfManaged()
                 // The org changed, so Settings must show (and save to) the new one.
                 await tunnelManager.refreshClientSettings()
                 tunnelManager.reloadSavedExitNode()
@@ -640,6 +644,7 @@ class AuthManager: ObservableObject {
         // Fetch server info (non-fatal if it fails)
         await fetchServerInfo()
 
+        await enrollDeviceIfManaged()
         // Brings the MDM's VPN profile (or Always On) back up with the new account.
         await tunnelManager?.applyManagedConnection()
     }
@@ -762,11 +767,73 @@ class AuthManager: ObservableObject {
         // Persist org first so exit-node lookups keyed by orgId see the right context.
         accountManager.setUserOrganization(userId: currentUser.userId, orgId: org.orgId)
 
+        // A new org needs its own enrollment, before the tunnel moves to it.
+        await enrollDeviceIfManaged()
+
         // Switch org in the tunnel if connected, then restore this org's saved exit node
         // (without overwriting other orgs' choices) and refresh the picker list.
         if let tunnelManager = tunnelManager {
             await tunnelManager.switchOrg(orgId: org.orgId)
             await tunnelManager.syncExitNodeAfterOrgSwitch()
+        }
+    }
+
+    // MARK: - Device enrollment (MDM)
+
+    /// Enrollments that succeeded: "<olmId>|<orgId>|<keyId>". A new olm, org or key enrolls
+    /// again; the server answers an enrolled device without using its key again anyway.
+    private static let enrolledDevicesKey = "sa.drivetek.connect.enrolledDevices"
+    /// Enrollments tried since launch, so a refused key isn't sent on every org refresh.
+    private var enrollmentAttempts: Set<String> = []
+
+    /// With an MDM `enrollmentKey`, enrolls this device's olm in the current org once
+    /// (`POST /drivetek/device/enroll`): the server records the device as installed through
+    /// the organization's channel and, if the key says so, approves it. Reports the outcome
+    /// to the MDM (`ManagedSettings.reportEnrollment`). A refused key is tried again at the
+    /// next launch, any other failure at the next call; neither signs the user out or blocks
+    /// connecting.
+    func enrollDeviceIfManaged() async {
+        guard let enrollmentKey = managedSettings.enrollmentKey,
+            let keyId = managedSettings.enrollmentKeyId,
+            let userId = currentUser?.userId,
+            let orgId = currentOrg?.orgId,
+            !sessionExpired,
+            let olmId = secretManager.getOlmId(userId: userId)
+        else { return }
+
+        let marker = "\(olmId)|\(orgId)|\(keyId)"
+        let enrolled = UserDefaults.standard.stringArray(forKey: Self.enrolledDevicesKey) ?? []
+        guard !enrolled.contains(marker), !enrollmentAttempts.contains(marker) else { return }
+        enrollmentAttempts.insert(marker)
+
+        do {
+            let result = try await apiClient.enrollDevice(
+                olmId: olmId, orgId: orgId, enrollmentKey: enrollmentKey)
+            UserDefaults.standard.set(enrolled + [marker], forKey: Self.enrolledDevicesKey)
+            os_log(
+                "Device enrolled in org %{public}@ with key %{public}@ (new=%{public}d, approval=%{public}@)",
+                log: logger, type: .info, orgId, keyId, result.newlyEnrolled ? 1 : 0,
+                result.approvalState ?? "not required")
+            managedSettings.reportEnrollment(
+                enrolled: true, organizationId: orgId, approvalState: result.approvalState)
+        } catch {
+            var message = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            switch error as? APIError {
+            case .httpError(404, _):
+                message = "The server doesn't support enrollment keys, or doesn't know this device: \(message)"
+            case .httpError(let status, _) where (400..<500).contains(status) && status != 429:
+                // Refused (a wrong, revoked or used-up key, the feature off): not again
+                // until the next launch.
+                break
+            default:
+                // The network, a rate limit or the server: try again at the next chance
+                // (sign-in, an org switch, a change of the managed settings).
+                enrollmentAttempts.remove(marker)
+            }
+            os_log(
+                "Enrolling the device in org %{public}@ failed: %{public}@",
+                log: logger, type: .error, orgId, message)
+            managedSettings.reportEnrollment(enrolled: false, organizationId: orgId, error: message)
         }
     }
 
