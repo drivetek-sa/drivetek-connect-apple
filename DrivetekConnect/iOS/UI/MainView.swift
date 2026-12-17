@@ -765,7 +765,7 @@ struct HomeTabView: View {
                             .buttonStyle(.plain)
                         }
                         
-                        if let docsURL = URL(string: "https://github.com/t1nk333r/drivetek-connect-apple/blob/drivetek/DRIVETEK.md") {
+                        if let docsURL = URL(string: "https://github.com/drivetek-sa/drivetek-connect-apple/blob/drivetek/DRIVETEK.md") {
                             Link(destination: docsURL) {
                                 HStack {
                                     Text("Documentation")

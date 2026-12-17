@@ -18,7 +18,7 @@
 # Installer secrets are set, a signed and notarized installer package
 # (Drivetek_Connect-X.Y.pkg) for MDMs, which install packages, not DMGs; and
 # (unless a manual run turns it off) the appcast at
-# https://t1nk333r.github.io/drivetek-connect-apple/mac-client/appcast.xml on
+# https://drivetek-sa.github.io/drivetek-connect-apple/mac-client/appcast.xml on
 # the gh-pages branch.
 
 name: Drivetek macOS release
@@ -62,7 +62,7 @@ env:
   EXT_BUNDLE_ID: "sa.drivetek.connect.PacketTunnel"
   SHARE_BUNDLE_ID: "sa.drivetek.connect.Share"
   TEAM_ID: "8747CCQ38T"
-  PAGES_URL: "https://t1nk333r.github.io/drivetek-connect-apple"
+  PAGES_URL: "https://drivetek-sa.github.io/drivetek-connect-apple"
 
 jobs:
   release:
