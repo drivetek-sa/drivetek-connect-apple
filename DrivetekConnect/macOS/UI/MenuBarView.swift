@@ -1179,14 +1179,14 @@ struct MoreSubmenu: View {
     var body: some View {
         MenuSectionHeader(title: "Support")
         MenuItem(title: "Documentation") {
-            openURL("https://github.com/t1nk333r/drivetek-connect-apple/blob/drivetek/DRIVETEK.md")
+            openURL("https://github.com/drivetek-sa/drivetek-connect-apple/blob/drivetek/DRIVETEK.md")
         }
 
         MenuSeparator()
 
         MenuSectionHeader(title: "© \(String(Calendar.current.component(.year, from: Date()))) Fossorial, Inc.")
         MenuItem(title: "Source (AGPL-3.0)") {
-            openURL("https://github.com/t1nk333r/drivetek-connect-apple")
+            openURL("https://github.com/drivetek-sa/drivetek-connect-apple")
         }
 
         MenuSeparator()

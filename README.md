@@ -10,7 +10,7 @@ Based on [Pangolin by Fossorial, Inc.](https://github.com/fosrl/apple), AGPL-3.0
 ## Download & Install
 
 - macOS: the DMG on this repository's
-  [releases](https://github.com/t1nk333r/drivetek-connect-apple/releases)
+  [releases](https://github.com/drivetek-sa/drivetek-connect-apple/releases)
   (`dtc-mac-X.Y`). Installed copies update themselves.
 - iOS: development builds for registered iPhones (`dtc-ios-X.Y`), installed
   from a Mac; see [DRIVETEK.md](DRIVETEK.md).
