@@ -573,7 +573,8 @@ and iOS builds were numbered 30–33.
 the `DrivetekConnect` scheme with `MARKETING_VERSION=X.Y` and build number
 `X·1000000 + Y·10000`, Developer ID export, notarization of the app and of the
 DMG, Sparkle signature, a GitHub release "Drivetek Connect X.Y - <upstream>"
-with `Drivetek_Connect-X.Y.dmg`, and the new item in `mac-client/appcast.xml`
+with `Drivetek_Connect-X.Y.dmg` (and `Drivetek_Connect-X.Y.pkg` when the
+installer certificate is set, below), and the new item in `mac-client/appcast.xml`
 on `gh-pages` (`scripts/drivetek-appcast.py`). A manual run with "publish to
 the update channel" off makes a prerelease and leaves the appcast alone. It stops at the first step
 if a secret is missing, since an unsigned system-extension app cannot run.
@@ -616,10 +617,37 @@ Secrets it needs besides `SPARKLE_ED_PRIVATE_KEY` (set):
 | `APPSTORE_API_KEY_P8_B64` | App Store Connect → Users and Access → Integrations → Team Keys → + (role Developer is enough for notarization; the iOS build workflow needs one that may manage certificates); `base64 -i AuthKey_XXXX.p8`. The key downloads once only |
 | `APPSTORE_API_KEY_ID` | That key's ID |
 | `APPSTORE_API_ISSUER_ID` | The Issuer ID shown above the keys |
+| `MACOS_DEVELOPER_ID_INSTALLER_P12_B64` | Optional: the "Developer ID Installer: … (8747CCQ38T)" certificate with its private key, which signs the installer package. A separate certificate from Developer ID Application; only the team's Account Holder can create it (Xcode → Settings → Accounts → Manage Certificates → + → Developer ID Installer, or developer.apple.com → Certificates). Export it from Keychain Access as `.p12`, as above. Without it (and its password) the release has no `.pkg` and the run says so |
+| `MACOS_DEVELOPER_ID_INSTALLER_P12_PASSWORD` | The password chosen for that export |
 
 Set each with `gh secret set NAME -R t1nk333r/drivetek-connect-apple < file`
 (or paste at the prompt). The profiles may have any name: the workflow reads
 it from the profile and points the project at it.
+
+### Installer package (MDM)
+
+MDMs (Jamf, Kandji, Intune, Mosyle, …) install a signed installer package,
+not a DMG, so the release also builds `Drivetek_Connect-X.Y.pkg` once
+`MACOS_DEVELOPER_ID_INSTALLER_P12_B64` and its password are set:
+
+- a product archive (`productbuild`) holding one component package
+  (`pkgbuild`, identifier `sa.drivetek.connect.pkg`, version the build
+  number), signed with the Developer ID Installer identity, notarized and
+  stapled; the run checks it with `pkgutil --check-signature` and
+  `spctl --assess --type install`;
+- the same notarized app as the DMG, always installed to `/Applications`:
+  the component isn't relocatable, so an update lands there even if a copy
+  was moved elsewhere;
+- a postinstall script (`scripts/drivetek-pkg-postinstall.sh`) that opens the
+  app once, in the background, for the user signed in at the console, so it
+  asks for its system extension at once (the MDM's system extension policy
+  approves it). With no one signed in, on another volume or with the app
+  already running it does nothing; it never fails the install.
+
+Sparkle still updates from the DMG. On MDM-managed Macs the MDM ships each
+new package instead; the managed setting `autoUpdate` = `off` (from the
+managed-devices branch, PR #2) turns the app's own updates off. The package and the app are not tested with an MDM
+yet.
 
 ## Taking a new upstream release
 
