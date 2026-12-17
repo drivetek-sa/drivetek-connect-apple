@@ -175,6 +175,66 @@ On a device that already runs pgdrop's receiver with the same inbox, two
 receivers are safe (whoever deletes first wins; the hash check guards each
 download) but wasteful: stop the other one once the app receives.
 
+## Managed devices (MDM)
+
+An organization's device management can set the server, the organization and
+a few restrictions, so a managed iPhone, iPad or Mac signs in to the right
+place without the user choosing it (`Shared/ManagedSettings.swift`). With
+nothing set, the app behaves as before.
+
+| Key | Type | Effect |
+|---|---|---|
+| `serverURL` | string | The only server the app signs in to. Sign-in shows that server instead of the "Drivetek" / "Self-hosted" choice. `https://` is added when missing. |
+| `organizationID` | string | The only organization the app lists and connects to. It switches to it when the setting arrives. A user who isn't a member sees no organization. |
+| `username` | string | Prefilled on the server's login page, usually the MDM's variable for the user's email. |
+| `allowSignOut` | boolean, default `true` | `false` hides Log Out and removing accounts. |
+| `alwaysOn` | boolean, default `false` | Connects on demand on every network once the user is signed in. Settings shows a locked "Every Network" row under "Connect Automatically On" instead of the choices. Turning it off goes back to the user's own choice. |
+| `allowUpdates` | boolean, default `true` | macOS: `false` doesn't start Sparkle and hides "Check for Updates…", so the MDM decides the version. Read at launch. |
+
+Booleans may also arrive as `1`/`0` or the strings `"true"`/`"false"`, since
+MDMs differ. The app reads changes while it runs, apart from `allowUpdates`.
+The app's log names the managed settings it found (category
+`ManagedSettings`).
+
+**iOS and iPadOS:** the MDM sends the keys as the app's managed configuration
+(the "App Configuration" of the app's assignment; the system stores it under
+`com.apple.configuration.managed`). Only an MDM that installed or took over
+the app can send it. For example:
+
+```xml
+<dict>
+  <key>serverURL</key><string>https://connect.aloqaili.xyz</string>
+  <key>organizationID</key><string>acme</string>
+  <key>username</key><string>$EMAIL</string>
+  <key>allowSignOut</key><false/>
+  <key>alwaysOn</key><true/>
+</dict>
+```
+
+**macOS:** a profile with a custom settings payload
+(`com.apple.ManagedClient.preferences`; "Application & Custom Settings" or
+"Preference file" in most MDMs) for the domain **`sa.drivetek.connect`**
+with the same keys. The app reads them where the payload forces them; a forced
+key wins over the same key in a `com.apple.configuration.managed` dictionary.
+
+**Without an MDM**, to try it: in the iOS simulator,
+`xcrun simctl spawn booted defaults write sa.drivetek.connect.ios com.apple.configuration.managed -dict serverURL https://connect.aloqaili.xyz alwaysOn -bool true`;
+on a Mac, install a `.mobileconfig` with the custom settings payload (System
+Settings → General → Device Management). A plain `defaults write` on the Mac
+isn't forced, so the app ignores it.
+
+What it doesn't do yet:
+
+- A user can still press Disconnect with `alwaysOn`; the next launch or
+  sign-in connects again. Only a VPN configuration installed by the MDM can
+  stop the user from turning the VPN off, and the app doesn't adopt one yet.
+- Before onboarding has added the VPN configuration, `alwaysOn` waits rather
+  than asking for it, so the first connection follows onboarding.
+- Accounts signed in before the device was managed stay, even on another
+  server; only new sign-ins are held to `serverURL`.
+- The device still signs in as a user with device login; there is no device
+  enrollment key yet (the server would need one).
+
 ## Build on terra
 
 Needs Xcode with the iOS SDK, Go, and the team signed in under Xcode →

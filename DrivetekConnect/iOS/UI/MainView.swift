@@ -836,6 +836,7 @@ struct AccountManagementView: View {
     @ObservedObject var authManager: AuthManager
     @ObservedObject var tunnelManager: TunnelManager
     @ObservedObject var apiClient: APIClient
+    @ObservedObject var managedSettings = ManagedSettings.shared
     @Binding var showLoginView: Bool
     @Environment(\.dismiss) private var dismiss
     @State private var isSwitchingAccount = false
@@ -919,6 +920,7 @@ struct AccountManagementView: View {
                             }
                             .disabled(shouldDisableAccountButton || currentAccountUserId == account.userId)
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                if managedSettings.allowSignOut {
                                 Button(role: .destructive) {
                                     Task {
                                         isDeletingAccount = true
@@ -932,6 +934,7 @@ struct AccountManagementView: View {
                                     }
                                 } label: {
                                     Label("Delete", systemImage: "trash")
+                                }
                                 }
                             }
                         }
@@ -953,14 +956,16 @@ struct AccountManagementView: View {
 
                 if accountManager.activeAccount != nil {
                     Section {
-                        Button(role: .destructive, action: {
-                            Task {
-                                await authManager.logout()
-                                dismiss()
-                            }
-                        }) {
-                            HStack {
-                                Text("Logout")
+                        if managedSettings.allowSignOut {
+                            Button(role: .destructive, action: {
+                                Task {
+                                    await authManager.logout()
+                                    dismiss()
+                                }
+                            }) {
+                                HStack {
+                                    Text("Logout")
+                                }
                             }
                         }
 

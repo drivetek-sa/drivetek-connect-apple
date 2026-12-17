@@ -967,6 +967,53 @@ class TunnelManager: NSObject, ObservableObject {
         }
     }
 
+    /// Connects with on-demand on every network when the MDM turned on Always On, once the user
+    /// is signed in with an organization. Does nothing before the VPN configuration exists, so it
+    /// never asks to add one; onboarding does that. When the managed settings changed, it also
+    /// re-applies the rules, so turning Always On off goes back to the user's own choice.
+    func applyManagedAlwaysOn(settingsChanged: Bool = false) async {
+        let alwaysOn = ManagedSettings.shared.alwaysOn
+        guard alwaysOn || settingsChanged else { return }
+        guard await isVPNProfileInstalled() else {
+            os_log("Managed Always On: no VPN configuration yet", log: logger, type: .info)
+            return
+        }
+
+        if settingsChanged {
+            await updateOnDemandSettings()
+        }
+
+        guard alwaysOn, authManager.isAuthenticated, !authManager.sessionExpired,
+            authManager.currentOrg != nil, accountManager.activeAccount != nil
+        else { return }
+
+        await updateConnectionStatus()
+        guard !isOnDemandEnabled else { return }
+
+        if status == .disconnected && !isNEConnected {
+            os_log("Managed Always On: connecting on demand", log: logger, type: .info)
+            await connect()
+            return
+        }
+
+        // Already connected by hand: connect() would refuse a running tunnel, so engage
+        // on-demand on the configuration directly, after saving its rules and start blob.
+        await refreshProviderConfigurationIfOnDemandEnabled()
+        guard let manager = tunnelManager else { return }
+        manager.isEnabled = true
+        manager.isOnDemandEnabled = true
+        do {
+            try await manager.saveToPreferences()
+            try await manager.loadFromPreferences()
+            os_log("Managed Always On: engaged on-demand on the running tunnel", log: logger, type: .info)
+        } catch {
+            os_log(
+                "Managed Always On: engaging on-demand failed: %{public}@",
+                log: logger, type: .error, error.localizedDescription)
+        }
+        await updateConnectionStatus()
+    }
+
     /// Applies on-demand *rules* from Config (WireGuard-style). Does **not** engage
     /// `isOnDemandEnabled` — Connect does that. Persists the start-config blob when
     /// rules are non-off so a later OS start can succeed.

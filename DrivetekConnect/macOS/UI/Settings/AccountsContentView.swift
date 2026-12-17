@@ -7,6 +7,7 @@ struct AccountsContentView: View {
     @ObservedObject var accountManager: AccountManager
     @ObservedObject var authManager: AuthManager
     @ObservedObject var tunnelManager: TunnelManager
+    @ObservedObject var managedSettings = ManagedSettings.shared
 
     /// Presents the login sheet. Presenting by item, not a flag plus a separate
     /// hostname, guarantees the sheet sees the hostname it was opened for.
@@ -186,12 +187,14 @@ struct AccountsContentView: View {
                 .disabled(busyAccountId != nil || isTunnelStarting)
             }
 
-            Button("Remove…") {
-                accountPendingRemoval = account
+            if managedSettings.allowSignOut {
+                Button("Remove…") {
+                    accountPendingRemoval = account
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(busyAccountId != nil)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .disabled(busyAccountId != nil)
         }
         .padding(.vertical, 2)
     }

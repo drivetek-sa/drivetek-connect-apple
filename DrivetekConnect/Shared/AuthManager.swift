@@ -32,6 +32,11 @@ class AuthManager: ObservableObject {
 
     private var deviceAuthTask: Task<Void, Error>?
 
+    private let managedSettings = ManagedSettings.shared
+    private var managedSettingsCancellable: AnyCancellable?
+    /// The managed organization `refreshOrganizations` last tried to switch to.
+    private var managedOrgSwitchAttempted: String?
+
     private let logger: DrivetekConnectLog = {
         let subsystem = Bundle.main.bundleIdentifier ?? "sa.drivetek.connect"
         return DrivetekConnectLog(subsystem: subsystem, category: "AuthManager")
@@ -53,6 +58,34 @@ class AuthManager: ObservableObject {
                 self?.markSessionExpiredFromConnection()
             }
         }
+        // The MDM can change the managed settings while the app runs.
+        managedSettingsCancellable = managedSettings.$values
+            .removeDuplicates()
+            .dropFirst()
+            .sink { [weak self] _ in
+                Task { @MainActor in
+                    await self?.applyManagedSettingsChange()
+                }
+            }
+    }
+
+    /// Applies new managed settings: lists only the managed organization and switches to it,
+    /// and turns Always On on or off.
+    private func applyManagedSettingsChange() async {
+        await refreshOrganizations()
+        await tunnelManager?.applyManagedAlwaysOn(settingsChanged: true)
+    }
+
+    /// The organizations the app may use: all of them, or only the one the MDM set.
+    private func visibleOrganizations(_ orgs: [Organization]) -> [Organization] {
+        guard let managedOrgId = managedSettings.organizationID else { return orgs }
+        let managed = orgs.filter { $0.orgId == managedOrgId }
+        if managed.isEmpty {
+            os_log(
+                "Managed organization %{public}@ isn't one of this user's %{public}d organizations",
+                log: logger, type: .error, managedOrgId, orgs.count)
+        }
+        return managed
     }
 
     func initialize() async {
@@ -350,6 +383,7 @@ class AuthManager: ObservableObject {
                 tunnelManager.reloadSavedExitNode()
                 await tunnelManager.refreshExitNodes()
                 await tunnelManager.refreshProviderConfigurationIfOnDemandEnabled()
+                await tunnelManager.applyManagedAlwaysOn()
             }
         }.value
     }
@@ -381,7 +415,7 @@ class AuthManager: ObservableObject {
 
         do {
             let orgsResponse = try await apiClient.listUserOrgs(userId: userId)
-            organizations = orgsResponse.orgs
+            organizations = visibleOrganizations(orgsResponse.orgs)
 
             // First, try to use the preferred org ID if provided and it still exists
             if let preferredOrgId = preferredOrgId, !preferredOrgId.isEmpty {
@@ -421,7 +455,7 @@ class AuthManager: ObservableObject {
 
         do {
             let orgsResponse = try await apiClient.listUserOrgs(userId: userId)
-            let newOrgs = orgsResponse.orgs
+            let newOrgs = visibleOrganizations(orgsResponse.orgs)
 
             let currentOrgId = currentOrg?.orgId
 
@@ -430,6 +464,16 @@ class AuthManager: ObservableObject {
             {
                 // Current org still exists, update it to get latest info
                 currentOrg = updatedOrg
+            } else if managedSettings.organizationID != nil, let managedOrg = newOrgs.first,
+                managedOrgSwitchAttempted != managedOrg.orgId
+            {
+                // The MDM set an organization the app isn't using yet. Tried once per org,
+                // so a denied switch doesn't alert on every refresh; after that the current
+                // org is cleared below.
+                managedOrgSwitchAttempted = managedOrg.orgId
+                organizations = newOrgs
+                await selectOrganization(managedOrg)
+                return
             } else if currentOrgId != nil {
                 // Current org no longer exists, clear selection
                 currentOrg = nil
@@ -850,6 +894,11 @@ class AuthManager: ObservableObject {
     /// server is attempted in the background and never waited on.
     func deleteAccount(userId: String) async {
         guard let account = accountManager.accounts[userId] else {
+            return
+        }
+        // The UI hides signing out when the MDM forbids it; this covers any other path.
+        guard managedSettings.allowSignOut else {
+            os_log("Not removing an account: managed settings don't allow signing out", log: logger, type: .info)
             return
         }
 
