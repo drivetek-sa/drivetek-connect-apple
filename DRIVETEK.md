@@ -101,7 +101,7 @@ the old names.
 
 ### CLI companion mode (macOS)
 
-The Drivetek Connect CLI (`drivetek-connect`, t1nk333r/drivetek-connect-cli)
+The Drivetek Connect CLI (`drivetek-connect`, drivetek-sa/drivetek-connect-cli)
 signs in with the Mac app's session: it reads
 `~/Library/Application Support/DrivetekConnect/accounts.json` and asks the
 running app for the user's secrets over `cli.sock` in the same folder
@@ -251,11 +251,11 @@ developers enrolled as an organization) applies.
   before tagging: the run reads the tag's copy. Without it the run warns and
   the field stays empty; the app's description and the feedback email
   (t1nk33r@outlook.com since 17 Dec 2026) are set once in App Store Connect.
-- Turn it on: `gh variable set IOS_TESTFLIGHT -R t1nk333r/drivetek-connect-apple --body true`.
+- Turn it on: `gh variable set IOS_TESTFLIGHT -R drivetek-sa/drivetek-connect-apple --body true`.
 
 ```sh
 git tag dtc-ios-1.0 && git push origin dtc-ios-1.0
-gh workflow run drivetek-ios-release.yml -R t1nk333r/drivetek-connect-apple \
+gh workflow run drivetek-ios-release.yml -R drivetek-sa/drivetek-connect-apple \
   --ref drivetek -f tag=dtc-ios-1.0 -f dry_run=true
 ```
 
@@ -376,7 +376,7 @@ What changed for macOS:
 
 ### Updates (Sparkle)
 
-The app checks `https://t1nk333r.github.io/drivetek-connect-apple/mac-client/appcast.xml`
+The app checks `https://drivetek-sa.github.io/drivetek-connect-apple/mac-client/appcast.xml`
 (GitHub Pages from the `gh-pages` branch, root) and accepts only archives
 signed with the Drivetek EdDSA key, never upstream's:
 
@@ -438,7 +438,7 @@ acquired by Runner of type hosted"), build the same tag on an Intel runner. The
 Go library and the app are universal (arm64 and x86_64) on either:
 
 ```sh
-gh workflow run drivetek-macos-release.yml -R t1nk333r/drivetek-connect-apple \
+gh workflow run drivetek-macos-release.yml -R drivetek-sa/drivetek-connect-apple \
   --ref drivetek -f tag=dtc-mac-1.0 -f runner=macos-15-intel
 ```
 
@@ -455,7 +455,7 @@ Secrets it needs besides `SPARKLE_ED_PRIVATE_KEY` (set):
 | `APPSTORE_API_KEY_ID` | That key's ID |
 | `APPSTORE_API_ISSUER_ID` | The Issuer ID shown above the keys |
 
-Set each with `gh secret set NAME -R t1nk333r/drivetek-connect-apple < file`
+Set each with `gh secret set NAME -R drivetek-sa/drivetek-connect-apple < file`
 (or paste at the prompt). The profiles may have any name: the workflow reads
 it from the profile and points the project at it.
 

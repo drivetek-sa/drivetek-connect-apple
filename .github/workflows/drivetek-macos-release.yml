@@ -16,7 +16,7 @@
 # Output: a notarized DMG on the GitHub release for the tag, signed for
 # Sparkle with SPARKLE_ED_PRIVATE_KEY, and (unless a manual run turns it off)
 # the appcast at
-# https://t1nk333r.github.io/drivetek-connect-apple/mac-client/appcast.xml on
+# https://drivetek-sa.github.io/drivetek-connect-apple/mac-client/appcast.xml on
 # the gh-pages branch.
 
 name: Drivetek macOS release
@@ -60,7 +60,7 @@ env:
   EXT_BUNDLE_ID: "sa.drivetek.connect.PacketTunnel"
   SHARE_BUNDLE_ID: "sa.drivetek.connect.Share"
   TEAM_ID: "8747CCQ38T"
-  PAGES_URL: "https://t1nk333r.github.io/drivetek-connect-apple"
+  PAGES_URL: "https://drivetek-sa.github.io/drivetek-connect-apple"
 
 jobs:
   release:
