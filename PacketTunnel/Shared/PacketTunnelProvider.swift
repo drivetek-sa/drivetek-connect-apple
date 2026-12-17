@@ -86,6 +86,11 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
             os_log(
                 "Tunnel start: app-initiated (flat options, %{public}d keys)",
                 log: logger, type: .info, options.count)
+            // An MDM's configuration can't hold the start config, so keep it for the
+            // profile's on-demand starts (`StoredStartConfig`).
+            if !configurationHoldsStartConfig, let json = jsonString {
+                StoredStartConfig.save(json, log: logger)
+            }
             return options
         }
 
@@ -100,6 +105,17 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
             return decodedFromJSON
         }
 
+        // A start the MDM's VPN profile made (its on-demand rules, or the user in Settings):
+        // the start config the app last gave this tunnel.
+        if !configurationHoldsStartConfig, let json = StoredStartConfig.load(log: logger),
+            let stored = Self.decodeTunnelStartConfigJSON(json)
+        {
+            os_log(
+                "Tunnel start: profile-initiated (kept start config, %{public}d keys)",
+                log: logger, type: .info, stored.count)
+            return stored
+        }
+
         os_log(
             "Tunnel start: resolve failed (flat=%{public}d json=%{public}d optionKeys=%{public}@)",
             log: logger, type: .error,
@@ -107,6 +123,16 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
             decodedFromJSON != nil ? 1 : 0,
             options?.keys.sorted().joined(separator: ",") ?? "nil")
         return nil
+    }
+
+    /// Whether this VPN configuration carries the start config itself, as the ones the app
+    /// creates do once it has connected (`TunnelManager.persistTunnelStartConfig`). An MDM's
+    /// configuration doesn't: the app can't change it, so the tunnel keeps the start config.
+    private var configurationHoldsStartConfig: Bool {
+        Self.extractTunnelStartConfigJSON(
+            fromProviderConfiguration:
+                (protocolConfiguration as? NETunnelProviderProtocol)?.providerConfiguration)
+            != nil
     }
 
     private static func extractTunnelStartConfigJSON(from options: [String: NSObject]?)
@@ -181,8 +207,22 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
         #endif
     }
     
+    /// Messages from the app (`TunnelManager.ProviderMessage`), a JSON object. For an MDM's
+    /// configuration the app sends the current start config (`startConfig`), or asks to forget
+    /// it (`forgetStartConfig`) before logging out or switching accounts.
     override func handleAppMessage(_ messageData: Data, completionHandler: ((Data?) -> Void)?) {
-        // Handle messages from the app if needed
+        guard let message = try? JSONSerialization.jsonObject(with: messageData) as? [String: Any]
+        else {
+            completionHandler?(nil)
+            return
+        }
+        if !configurationHoldsStartConfig {
+            if let json = message["startConfig"] as? String {
+                StoredStartConfig.save(json, log: logger)
+            } else if message["forgetStartConfig"] as? Bool == true {
+                StoredStartConfig.delete(log: logger)
+            }
+        }
         completionHandler?(nil)
     }
     
@@ -271,3 +311,55 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
     }
 }
 
+
+/// The start config the app last gave this tunnel, kept for an MDM's VPN configuration. The
+/// app can't save one into that configuration, and starts its profile makes (on-demand rules,
+/// the VPN switch in Settings) carry none, so without this they couldn't sign in.
+///
+/// One file in the extension's own container, readable only by it: iOS's extension sandbox,
+/// with file protection until the first unlock so on-demand starts after a restart work; on
+/// macOS the system extension's (root's) sandbox container. It holds the same credentials
+/// the app writes into its own configurations.
+enum StoredStartConfig {
+    private static var fileURL: URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("tunnel-start-config.json")
+    }
+
+    static func save(_ json: String, log: DrivetekConnectLog) {
+        guard let url = fileURL else { return }
+        do {
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            #if os(iOS)
+                let options: Data.WritingOptions = [
+                    .atomic, .completeFileProtectionUntilFirstUserAuthentication,
+                ]
+            #else
+                let options: Data.WritingOptions = [.atomic]
+            #endif
+            try Data(json.utf8).write(to: url, options: options)
+            try FileManager.default.setAttributes(
+                [.posixPermissions: 0o600], ofItemAtPath: url.path)
+            os_log("Kept the start config for profile starts", log: log, type: .info)
+        } catch {
+            os_log(
+                "Keeping the start config failed: %{public}@", log: log, type: .error,
+                error.localizedDescription)
+        }
+    }
+
+    static func load(log: DrivetekConnectLog) -> String? {
+        guard let url = fileURL, let data = try? Data(contentsOf: url) else {
+            os_log("No kept start config", log: log, type: .info)
+            return nil
+        }
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func delete(log: DrivetekConnectLog) {
+        guard let url = fileURL else { return }
+        try? FileManager.default.removeItem(at: url)
+        os_log("Forgot the kept start config", log: log, type: .info)
+    }
+}

@@ -116,6 +116,8 @@ struct DrivetekConnectApp: App {
                 guard phase == .active else { return }
                 Task {
                     await tunnelManager.refreshProviderConfigurationIfOnDemandEnabled()
+                    // Picks up a VPN profile the MDM installed while the app was away.
+                    await tunnelManager.applyManagedConnection()
                     await tunnelManager.updateConnectionStatusForWidget()
                     await performPendingVPNWidgetActionIfNeeded()
                 }
