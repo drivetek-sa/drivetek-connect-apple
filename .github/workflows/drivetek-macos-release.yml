@@ -14,8 +14,10 @@
 # release to the update channel stops without it.
 #
 # Output: a notarized DMG on the GitHub release for the tag, signed for
-# Sparkle with SPARKLE_ED_PRIVATE_KEY, and (unless a manual run turns it off)
-# the appcast at
+# Sparkle with SPARKLE_ED_PRIVATE_KEY; beside it, when the Developer ID
+# Installer secrets are set, a signed and notarized installer package
+# (Drivetek_Connect-X.Y.pkg) for MDMs, which install packages, not DMGs; and
+# (unless a manual run turns it off) the appcast at
 # https://t1nk333r.github.io/drivetek-connect-apple/mac-client/appcast.xml on
 # the gh-pages branch.
 
@@ -77,6 +79,9 @@ jobs:
       APPSTORE_API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
       APPSTORE_API_ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
       SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+      # Optional: without them the release has no installer package.
+      MACOS_DEVELOPER_ID_INSTALLER_P12_B64: ${{ secrets.MACOS_DEVELOPER_ID_INSTALLER_P12_B64 }}
+      MACOS_DEVELOPER_ID_INSTALLER_P12_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_INSTALLER_P12_PASSWORD }}
     steps:
       - name: Check the tag and the signing secrets
         run: |
@@ -111,7 +116,16 @@ jobs:
             echo "BUILD_NUMBER=$build"
             echo "PRERELEASE=$([ "${{ inputs.appcast }}" = false ] && echo true || echo false)"
             echo "DMG_NAME=Drivetek_Connect-${version}.dmg"
+            echo "PKG_NAME=Drivetek_Connect-${version}.pkg"
           } >> "$GITHUB_ENV"
+          # The installer package needs its own certificate, Developer ID
+          # Installer; the release goes out without the package until it is set.
+          if [ -n "${MACOS_DEVELOPER_ID_INSTALLER_P12_B64:-}" ] && [ -n "${MACOS_DEVELOPER_ID_INSTALLER_P12_PASSWORD:-}" ]; then
+            echo "BUILD_PKG=true" >> "$GITHUB_ENV"
+          else
+            echo "BUILD_PKG=false" >> "$GITHUB_ENV"
+            echo "::warning::No installer package: MACOS_DEVELOPER_ID_INSTALLER_P12_B64 and MACOS_DEVELOPER_ID_INSTALLER_P12_PASSWORD are not both set. DRIVETEK.md (macOS releases) says how to export them."
+          fi
 
       - uses: actions/checkout@v7
         with:
@@ -170,6 +184,22 @@ jobs:
             exit 1
           fi
           echo "SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
+
+          if [ "$BUILD_PKG" = true ]; then
+            echo "$MACOS_DEVELOPER_ID_INSTALLER_P12_B64" | base64 --decode > "$RUNNER_TEMP/developer-id-installer.p12"
+            security import "$RUNNER_TEMP/developer-id-installer.p12" -k "$keychain" -f pkcs12 \
+              -P "$MACOS_DEVELOPER_ID_INSTALLER_P12_PASSWORD" -T /usr/bin/productbuild -T /usr/bin/productsign -T /usr/bin/security
+            security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" > /dev/null
+            rm -f "$RUNNER_TEMP/developer-id-installer.p12"
+            # Installer identities aren't code signing identities: list all.
+            installer=$(security find-identity -v "$keychain" \
+              | grep "Developer ID Installer" | grep "($TEAM_ID)" | head -1 | sed -E 's/.*"(.*)"/\1/')
+            if [ -z "$installer" ]; then
+              echo "::error::MACOS_DEVELOPER_ID_INSTALLER_P12_B64 holds no Developer ID Installer identity for team $TEAM_ID"
+              exit 1
+            fi
+            echo "INSTALLER_IDENTITY=$installer" >> "$GITHUB_ENV"
+          fi
 
           # Profiles go where both older and newer Xcodes look for them.
           dir1="$HOME/Library/MobileDevice/Provisioning Profiles"
@@ -314,6 +344,37 @@ jobs:
           xcrun stapler staple "dist/$DMG_NAME"
           spctl --assess --type open --context context:primary-signature --verbose=2 "dist/$DMG_NAME"
 
+      - name: Build, sign and notarize the installer package
+        if: env.BUILD_PKG == 'true'
+        # For MDMs (Jamf, Kandji, Intune, …), which install a signed product
+        # archive rather than a DMG. It holds the app notarized and stapled
+        # above, always installed to /Applications (not relocatable, so an MDM
+        # update lands there even if someone moved a copy), and a postinstall
+        # script that opens the app once for the user signed in at the
+        # console, so it can ask for its system extension (pre-approved by
+        # the MDM's system extension policy). Sparkle keeps using the DMG.
+        run: |
+          set -euo pipefail
+          key="$NOTARY_KEY"
+          source "$RUNNER_TEMP/notarize.sh"
+          root="$RUNNER_TEMP/pkg-root" scripts="$RUNNER_TEMP/pkg-scripts"
+          plist="$RUNNER_TEMP/pkg-component.plist"
+          mkdir -p "$root" "$scripts" dist
+          ditto "$APP_PATH" "$root/$APP_NAME.app"
+          pkgbuild --analyze --root "$root" "$plist"
+          /usr/libexec/PlistBuddy -c "Set :0:BundleIsRelocatable false" "$plist"
+          cp scripts/drivetek-pkg-postinstall.sh "$scripts/postinstall"
+          chmod 755 "$scripts/postinstall"
+          pkgbuild --root "$root" --component-plist "$plist" --scripts "$scripts" \
+            --install-location /Applications --identifier "$APP_BUNDLE_ID.pkg" \
+            --version "$BUILD_NUMBER" "$RUNNER_TEMP/component.pkg"
+          productbuild --package "$RUNNER_TEMP/component.pkg" \
+            --sign "$INSTALLER_IDENTITY" --keychain "$KEYCHAIN" --timestamp "dist/$PKG_NAME"
+          pkgutil --check-signature "dist/$PKG_NAME"
+          notarize "dist/$PKG_NAME"
+          xcrun stapler staple "dist/$PKG_NAME"
+          spctl --assess --type install --verbose=2 "dist/$PKG_NAME"
+
       - name: Sign the DMG for Sparkle
         run: |
           set -euo pipefail
@@ -334,8 +395,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          assets=("dist/$DMG_NAME")
+          if [ "$BUILD_PKG" = true ]; then assets+=("dist/$PKG_NAME"); fi
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "dist/$DMG_NAME" --clobber
+            gh release upload "$TAG" "${assets[@]}" --clobber
           else
             prerelease=""
             [ "$PRERELEASE" = true ] && prerelease="--prerelease"
@@ -343,8 +406,12 @@ jobs:
             {
               if [ -n "${NOTES_FILE:-}" ]; then cat "$NOTES_FILE"; echo; fi
               echo "Drivetek Connect $DISPLAY_VERSION for macOS (build $BUILD_NUMBER), signed with Developer ID and notarized. Installed copies update themselves through Sparkle. Source (AGPL-3.0): https://github.com/$GITHUB_REPOSITORY."
+              if [ "$BUILD_PKG" = true ]; then
+                echo
+                echo "For device management (MDM): $PKG_NAME installs the app in /Applications; see \"Installer package (MDM)\" in DRIVETEK.md."
+              fi
             } > "$body"
-            gh release create "$TAG" "dist/$DMG_NAME" --verify-tag $prerelease \
+            gh release create "$TAG" "${assets[@]}" --verify-tag $prerelease \
               --title "$APP_NAME $DISPLAY_VERSION for macOS" \
               --notes-file "$body"
           fi
