@@ -12,6 +12,7 @@ struct AddAccountSheet: View {
     let initialHostname: String?
 
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject var managedSettings = ManagedSettings.shared
 
     private enum Server: Hashable {
         case drivetek
@@ -105,7 +106,29 @@ struct AddAccountSheet: View {
         }
     }
 
+    @ViewBuilder
     private var serverStep: some View {
+        if let managedServer = managedSettings.serverURL {
+            managedServerStep(managedServer)
+        } else {
+            serverChoiceStep
+        }
+    }
+
+    /// The only server the MDM allows, in place of the choice.
+    private func managedServerStep(_ server: String) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            header(
+                title: "Add Account",
+                subtitle: "Log in to \(displayHost(server)). Your organization manages this Mac and set the server.")
+
+            if let errorMessage {
+                errorLabel(errorMessage)
+            }
+        }
+    }
+
+    private var serverChoiceStep: some View {
         VStack(alignment: .leading, spacing: 16) {
             header(
                 title: "Add Account",
@@ -237,7 +260,9 @@ struct AddAccountSheet: View {
                     }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.borderedProminent)
-                    .disabled(server == .selfHosted && normalizedSelfHostedURL == nil)
+                    .disabled(
+                        managedSettings.serverURL == nil && server == .selfHosted
+                            && normalizedSelfHostedURL == nil)
                 }
             }
         }
@@ -323,6 +348,10 @@ struct AddAccountSheet: View {
     }
 
     private func continueLogin() {
+        if let managedServer = managedSettings.serverURL {
+            startLogin(hostname: managedServer)
+            return
+        }
         switch server {
         case .drivetek:
             startLogin(hostname: Self.drivetekHostname)
@@ -369,9 +398,12 @@ struct AddAccountSheet: View {
         hasOpenedBrowser = true
 
         var url = "\(hostname)/auth/login/device?code=\(code.replacingOccurrences(of: "-", with: ""))"
-        // When renewing an account, prefill its user on the login page.
+        // When renewing an account, prefill its user on the login page; otherwise the user the
+        // MDM set, if any.
         if initialHostname != nil, let email = accountManager.activeAccount?.email, !email.isEmpty {
             url += "&user=\(email.addingFormURLEncoding)"
+        } else if let username = managedSettings.username {
+            url += "&user=\(username.addingFormURLEncoding)"
         }
         open(url)
     }

@@ -16,13 +16,19 @@ struct OnDemandActivationSection: View {
             wrappedValue: ActivateOnDemandViewModel(from: configManager.config))
     }
 
+    @ObservedObject var managedSettings = ManagedSettings.shared
+
     var body: some View {
         Section(header: Text("Connect Automatically On")) {
-            #if os(macOS)
-            macOSRows
-            #else
-            iOSRows
-            #endif
+            if managedSettings.alwaysOn {
+                managedAlwaysOnRows
+            } else {
+                #if os(macOS)
+                macOSRows
+                #else
+                iOSRows
+                #endif
+            }
         }
         .onChange(of: configManager.config?.onDemandNonWiFiEnabled) { _, _ in
             reloadFromConfig()
@@ -39,6 +45,25 @@ struct OnDemandActivationSection: View {
             )
         }
         #endif
+    }
+
+    /// Shown instead of the choices when the MDM turned on Always On.
+    @ViewBuilder
+    private var managedAlwaysOnRows: some View {
+        HStack {
+            Text("Every Network")
+            Spacer()
+            Image(systemName: "lock.fill")
+                .foregroundColor(.secondary)
+                .accessibilityLabel("Set by your organization")
+        }
+        Text("Your organization manages this device and keeps Drivetek Connect connected on every network.")
+            #if os(macOS)
+            .font(.system(size: 11))
+            #else
+            .font(.caption)
+            #endif
+            .foregroundColor(.secondary)
     }
 
     #if os(macOS)

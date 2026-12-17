@@ -201,6 +201,7 @@
 				Shared/LiveActivity/VPNWidgetStatusStore.swift,
 				Shared/Logging/LogStore.swift,
 				Shared/Logging/DrivetekConnectLog.swift,
+				Shared/ManagedSettings.swift,
 				Shared/Model/Models.swift,
 				Shared/OLMStatusManager.swift,
 				Shared/OnboardingStateManager.swift,

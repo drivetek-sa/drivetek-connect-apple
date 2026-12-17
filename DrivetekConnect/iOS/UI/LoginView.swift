@@ -22,6 +22,7 @@ struct LoginView: View {
     @ObservedObject var accountManager: AccountManager
     @ObservedObject var configManager: ConfigManager
     @ObservedObject var apiClient: APIClient
+    @ObservedObject var managedSettings = ManagedSettings.shared
     var startDeviceAuthImmediately: Binding<Bool>? = nil
 
     var body: some View {
@@ -86,7 +87,7 @@ struct LoginView: View {
                     if !hostname.isEmpty {
                         // Remove middle hyphen from code (e.g., "XXXX-XXXX" -> "XXXXXXXX")
                         let codeWithoutHyphen = code.replacingOccurrences(of: "-", with: "")
-                        let username = accountManager.activeAccount?.email ?? authManager.currentUser?.username ?? authManager.currentUser?.email ?? ""
+                        let username = accountManager.activeAccount?.email ?? authManager.currentUser?.username ?? authManager.currentUser?.email ?? managedSettings.username ?? ""
                         let usernameEncoded = username.addingFormURLEncoding
                         let autoOpenURL = "\(hostname)/auth/login/device?code=\(codeWithoutHyphen)&user=\(usernameEncoded)"
                         openBrowser(url: autoOpenURL)
@@ -120,7 +121,50 @@ struct LoginView: View {
         }
     }
 
+    @ViewBuilder
     private var hostingSelectionView: some View {
+        if let managedServer = managedSettings.serverURL {
+            managedServerView(managedServer)
+        } else {
+            hostingOptionsView
+        }
+    }
+
+    /// The only server the MDM allows, in place of the choice.
+    private func managedServerView(_ server: String) -> some View {
+        VStack(spacing: 16) {
+            Button(action: {
+                hostingOption = .selfHosted
+                selfHostedURL = server
+                performLogin()
+            }) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(ConfigManager.isDefaultServer(server) ? "Drivetek" : "Your organization")
+                            .font(.headline)
+                        Text(URL(string: server)?.host ?? server)
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .foregroundColor(.secondary)
+                        .font(.caption)
+                }
+                .padding()
+                .background(Color(.systemGray5))
+                .cornerRadius(24)
+            }
+            .buttonStyle(.plain)
+
+            Text("Your organization manages this device and set the server.")
+                .font(.footnote)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+        }
+    }
+
+    private var hostingOptionsView: some View {
         VStack(spacing: 16) {
             Button(action: {
                 hostingOption = .drivetek
@@ -190,6 +234,8 @@ struct LoginView: View {
                         .frame(maxWidth: .infinity)
                         .background(Color(.systemGray5))
                         .cornerRadius(24)
+                        // The MDM set the server.
+                        .disabled(managedSettings.serverURL != nil)
                 }
             } else {
                 VStack(spacing: 8) {
@@ -305,6 +351,9 @@ struct LoginView: View {
     }
 
     private func getCurrentHostname() -> String {
+        if let managedServer = managedSettings.serverURL {
+            return managedServer
+        }
         if hostingOption == .drivetek {
             return ConfigManager.defaultHostname
         } else if hostingOption == .selfHosted {
@@ -328,7 +377,10 @@ struct LoginView: View {
 
         // Determine hostname to use for login
         let hostname: String?
-        if hostingOption == .drivetek {
+        if let managedServer = managedSettings.serverURL {
+            // The MDM allows only its server, whatever the screen offered.
+            hostname = managedServer
+        } else if hostingOption == .drivetek {
             hostname = ConfigManager.defaultHostname
         } else if hostingOption == .selfHosted {
             let url = selfHostedURL.trimmingCharacters(in: .whitespaces)

@@ -931,6 +931,7 @@ struct AccountsSubmenu: View {
     let addAccount: () -> Void
     let manageAccounts: () -> Void
     let logOut: () -> Void
+    @ObservedObject var managedSettings = ManagedSettings.shared
 
     /// Sorted so the list doesn't reshuffle between openings.
     private var accounts: [Account] {
@@ -970,7 +971,7 @@ struct AccountsSubmenu: View {
             manageAccounts()
         }
 
-        if accountManager.activeAccount != nil {
+        if accountManager.activeAccount != nil && managedSettings.allowSignOut {
             MenuItem(title: "Log Out", showsCheckColumn: true, isLoading: activity.isLoggingOut) {
                 logOut()
             }
@@ -1192,10 +1193,13 @@ struct MoreSubmenu: View {
         MenuSeparator()
 
         MenuSectionHeader(title: "Version \(appVersion)")
-        MenuItem(title: "Check for Updates…") {
-            checkForUpdates()
+        // The MDM can take over updates (see `DrivetekConnectApp.init`).
+        if ManagedSettings.shared.allowUpdates {
+            MenuItem(title: "Check for Updates…") {
+                checkForUpdates()
+            }
+            .disabled(!checkForUpdatesViewModel.canCheckForUpdates)
         }
-        .disabled(!checkForUpdatesViewModel.canCheckForUpdates)
         if !cliInstaller.isInstalled {
             MenuItem(title: cliInstaller.isInstalling ? "Installing CLI…" : "Install Drivetek Connect CLI…") {
                 installCLI()

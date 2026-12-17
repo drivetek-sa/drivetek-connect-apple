@@ -395,8 +395,13 @@ class ConfigManager: ObservableObject {
         config?.onDemandSSIDs ?? []
     }
 
+    /// The on-demand rules to use: every network when the MDM turned on Always On, otherwise the
+    /// user's own choice.
     func onDemandOptionFromConfig() -> ActivateOnDemandOption {
-        ActivateOnDemandViewModel(from: config).toOnDemandOption()
+        if ManagedSettings.shared.alwaysOn {
+            return .anyInterface(.anySSID)
+        }
+        return ActivateOnDemandViewModel(from: config).toOnDemandOption()
     }
 
     /// Persists on-demand UI state from the view model and returns the resulting option.
