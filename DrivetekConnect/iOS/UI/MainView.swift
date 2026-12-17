@@ -582,7 +582,30 @@ struct HomeTabView: View {
                         }
                     }
                     .animation(.easeInOut(duration: 0.3), value: tunnelStatus == .connected)
-                    
+
+                    // The tunnel extension blocks internet traffic for the org's exit node lock:
+                    // why, and the way out. The app never disconnects for it by itself.
+                    if let blocking = tunnelManager.exitNodeLockBlockingStatus {
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Image(systemName: "exclamationmark.shield.fill")
+                                    .foregroundColor(.orange)
+                                Text(blocking)
+                                    .font(.system(size: 13))
+                                    .foregroundColor(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Button("Disconnect") {
+                                Task { await tunnelManager.disconnect() }
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding()
+                        .background(Color(.systemGray6))
+                        .cornerRadius(24)
+                    }
+
                     // Account and Organization Section
                     if authManager.isAuthenticated {
                         VStack(alignment: .leading, spacing: 16) {

@@ -1,4 +1,4 @@
-// Tests for the exit node lock decisions: ExitNodePlan in
+// Tests for the exit node lock decisions: ExitNodePlan and ExitNodeLockCache in
 // DrivetekConnect/Shared/Model/Models.swift; ExitNodeLockRule, ExitNodeLockProblem,
 // LockedGatewayWatch, the API decoding and redirect policy, the tunnel extension's
 // ExitNodeLockEnforcer and its refresh spacing in
@@ -147,6 +147,26 @@ check(
     ExitNodeLockRule.blocks(nil) && ExitNodeLockRule.blocks(true) && !ExitNodeLockRule.blocks(false),
     "rule: unknown blocks like a lock")
 
+// The app's kept settings (ExitNodeLockCache).
+check(ExitNodeLockCache.known(cached: nil, fetched: false) == nil, "app: never fetched is unknown")
+check(ExitNodeLockCache.known(cached: nil, fetched: true) == false, "app: fetched, manages none: unlocked")
+check(ExitNodeLockCache.known(cached: unlocked, fetched: false) == false, "app: kept unlocked settings")
+check(ExitNodeLockCache.known(cached: locked, fetched: true) == true, "app: kept lock")
+check(
+    ExitNodeLockCache.update(after: .noSettingsRoute, cached: locked, fetched: true) == .keep,
+    "app: a route-not-found 404 never lifts a kept lock")
+check(
+    ExitNodeLockCache.update(after: .noSettingsRoute, cached: nil, fetched: false) == .store(nil),
+    "app: a route-not-found 404 with nothing kept means none")
+check(
+    ExitNodeLockCache.update(after: .noSettingsRoute, cached: unlocked, fetched: true) == .store(nil),
+    "app: a route-not-found 404 over unlocked settings means none")
+check(
+    ExitNodeLockCache.update(after: .answered(nil), cached: locked, fetched: true) == .store(nil),
+    "app: a 2xx without settings lifts the lock")
+check(
+    ExitNodeLockCache.update(after: .answered(unlocked), cached: locked, fetched: true) == .store(unlocked),
+    "app: a 2xx unlocked lifts the lock")
 
 // The watch: fires once after the grace period, starts over when the node is back.
 var watch = LockedGatewayWatch(gracePeriod: 10)

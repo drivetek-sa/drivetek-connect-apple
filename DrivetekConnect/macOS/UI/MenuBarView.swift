@@ -268,6 +268,7 @@ struct MenuBarView: View {
             authManager.isServerDown,
             authManager.errorMessage != nil,
             tunnelManager.connectionErrorMessage != nil,
+            tunnelManager.exitNodeLockBlockingStatus != nil,
             licenseNotices.isEmpty,
         ]
     }
@@ -494,6 +495,13 @@ struct MenuBarView: View {
                 openLoginWindow(renewing: accountManager.activeAccount?.hostname)
             }
             .disabled(authManager.isDeviceAuthInProgress)
+        } else if let blocking = tunnelManager.exitNodeLockBlockingStatus {
+            // The tunnel extension blocks internet traffic for the org's exit node lock; the
+            // app never disconnects for it by itself.
+            MenuLabel(text: blocking, systemImage: "exclamationmark.shield.fill", tint: .orange)
+            MenuItem(title: "Disconnect") {
+                setTunnel(on: false)
+            }
         } else if let message = tunnelManager.connectionErrorMessage {
             MenuLabel(text: message, systemImage: "exclamationmark.triangle.fill", tint: .orange)
         }

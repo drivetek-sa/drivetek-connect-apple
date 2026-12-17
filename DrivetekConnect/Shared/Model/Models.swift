@@ -133,6 +133,15 @@ struct MyClientSettingsResponse: Codable {
     let settings: ClientSettings?
 }
 
+/// A client settings fetch the server answered (`APIClient.getMyClientSettings`), as
+/// `ExitNodeLockRule` reads it. Anything else throws.
+enum ClientSettingsAnswer: Equatable {
+    /// A 2xx answer: the org's settings, or nil when it manages none.
+    case answered(ClientSettings?)
+    /// The server's own JSON "route not found" 404: a server without client settings.
+    case noSettingsRoute
+}
+
 // MARK: - Exit node lock
 
 /// `ExitNodeLockProblem` and `LockedGatewayWatch` are in `ExitNodeLockEnforcement.swift`, which
@@ -203,10 +212,37 @@ enum ExitNodePlan: Equatable {
     }
 }
 
-/// Thrown while building the tunnel's options when the org locks an exit node that can't be
-/// used.
-struct ExitNodeLockError: Error {
-    let problem: ExitNodeLockProblem
+/// The app's side of `ExitNodeLockRule`: what it knows about an org's lock from the settings it
+/// keeps for it (`Account.OrgSettings`), and how a fetch changes them.
+enum ExitNodeLockCache {
+    /// What to do with the kept settings after a fetch the server answered.
+    enum Update: Equatable {
+        /// Keep them: a 404 never lifts a known lock.
+        case keep
+        /// Replace them with these (nil: the org manages none).
+        case store(ClientSettings?)
+    }
+
+    /// Whether the org locks its exit node as far as the app knows: from the settings kept for
+    /// it, or nil when none was ever fetched (`fetched` false and nothing kept).
+    static func known(cached: ClientSettings?, fetched: Bool) -> Bool? {
+        if cached?.exitNodeLocked == true { return true }
+        return fetched || cached != nil ? false : nil
+    }
+
+    /// How `answer` changes the kept settings. A failed fetch keeps them without asking.
+    static func update(
+        after answer: ClientSettingsAnswer, cached: ClientSettings?, fetched: Bool
+    ) -> Update {
+        switch answer {
+        case .answered(let settings):
+            return .store(settings)
+        case .noSettingsRoute:
+            let after = ExitNodeLockRule.state(
+                after: .noSettingsRoute, known: known(cached: cached, fetched: fetched))
+            return after == true ? .keep : .store(nil)
+        }
+    }
 }
 
 /// Where a change to a setting that can differ per org is saved.
@@ -224,9 +260,12 @@ struct Account: Identifiable, Codable, Hashable {
         /// Refreshed on every connect and when Settings opens; only kept here so they still
         /// apply if the server can't be reached.
         var serverSettings: ClientSettings? = nil
+        /// True once a fetch has answered for the org, so a nil `serverSettings` means it
+        /// manages none rather than never fetched (`ExitNodeLockRule.known`).
+        var serverSettingsFetched: Bool? = nil
 
         var isEmpty: Bool {
-            exitNodeResourceId == nil && serverSettings == nil
+            exitNodeResourceId == nil && serverSettings == nil && serverSettingsFetched != true
         }
     }
 

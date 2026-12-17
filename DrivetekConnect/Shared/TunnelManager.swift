@@ -4,6 +4,7 @@ import NetworkExtension
 import os.log
 
 #if os(iOS)
+    import UserNotifications
     import WidgetKit
 #endif
 
@@ -45,8 +46,13 @@ class TunnelManager: NSObject, ObservableObject {
     private var gatewayUpdateGeneration = 0
     /// Resource ID of the exit node saved on the active account, applied on the next connect.
     @Published private(set) var savedExitNodeResourceId: Int?
-    /// Notices, while connected, that olm isn't routing through the org's locked exit node.
-    private var lockedGatewayWatch = LockedGatewayWatch()
+    /// Why the tunnel extension blocks internet traffic for the org's exit node lock, as it
+    /// reports it over provider messages (`ExitNodeLockMessage`); nil when it doesn't block for
+    /// a known reason or isn't running. Shown with a Disconnect button: the extension owns the
+    /// blocking, and the app never disconnects for the lock by itself.
+    @Published private(set) var exitNodeLockBlockingStatus: String?
+    /// Socket polls since the extension's lock state was last asked for.
+    private var lockStatePollCount = 0
 
     private var tunnelManager: NETunnelProviderManager?
     #if os(iOS)
@@ -91,6 +97,8 @@ class TunnelManager: NSObject, ObservableObject {
     // Socket polling
     private var socketPollingTask: Task<Void, Never>?
     private let socketPollInterval: TimeInterval = 1.0
+    /// The extension's exit node lock state is asked for every this many socket polls.
+    private static let lockStatePollEvery = 3
     private var isPollingSocket = false
 
     // Flag to prevent duplicate error alerts
@@ -735,20 +743,21 @@ class TunnelManager: NSObject, ObservableObject {
         // Note: Go startTunnel is called from within the PacketTunnelProvider system extension
         // when the tunnel starts, not from the app side
 
-        let tunnelOptions: [String: NSObject]
-        do {
-            guard let built = try await buildTunnelOptions() else {
-                failConnect(message: "Unable to gather tunnel configuration.")
-                return
-            }
-            tunnelOptions = built
-        } catch let error as ExitNodeLockError {
-            await refuseForExitNodeLock(error.problem)
-            return
-        } catch {
-            failConnect(message: error.localizedDescription)
+        guard let built = await buildTunnelOptions() else {
+            failConnect(message: "Unable to gather tunnel configuration.")
             return
         }
+        if let problem = built.lockProblem, problem.refusesConnect {
+            // The server says the org's locked exit node can't be used: a tunnel could only
+            // block. Nothing was running, so nothing is stopped or turned off.
+            await refuseToConnect(problem)
+            return
+        }
+        if (built.options[ExitNodeLockOptions.lockedKey] as? NSNumber)?.boolValue == true {
+            // The extension tells the user when it blocks traffic for the lock (iOS).
+            await requestLockNotificationAuthorization()
+        }
+        let tunnelOptions = built.options
 
         do {
             try persistTunnelStartConfig(tunnelOptions, on: manager)
@@ -785,11 +794,19 @@ class TunnelManager: NSObject, ObservableObject {
         }
     }
 
+    /// The packet tunnel's start options, and why the org's locked exit node can't be routed
+    /// through yet when it can't (`lockProblem`): the options then carry the lock without the
+    /// node, or no lock state at all when it is unknown, and the extension blocks traffic
+    /// until it can.
+    private struct TunnelStartOptions {
+        var options: [String: NSObject]
+        var lockProblem: ExitNodeLockProblem?
+    }
+
     /// Builds the options dictionary passed to the packet tunnel (and stored on
     /// `providerConfiguration` for on-demand starts). Returns nil when required
-    /// account/org/fingerprint data is missing. Throws `ExitNodeLockError` when the org
-    /// locks an exit node that can't be used: there are no options to start the tunnel with.
-    private func buildTunnelOptions() async throws -> [String: NSObject]? {
+    /// account/org/fingerprint data is missing.
+    private func buildTunnelOptions() async -> TunnelStartOptions? {
         guard let currentOrg = authManager.currentOrg else {
             return nil
         }
@@ -832,23 +849,28 @@ class TunnelManager: NSObject, ObservableObject {
             tunnelOptions[ExitNodeLockOptions.sessionCookieNameKey] = sessionCookieName as NSString
         }
 
-        // Re-apply the exit node, if any, as the tunnel comes up. An org's locked exit node
-        // that can't be used stops here, so no start config without it is built or saved.
+        // Re-apply the exit node, if any, as the tunnel comes up. The extension enforces the
+        // org's lock itself (ExitNodeLockGuard), also when the app isn't running, so the
+        // options carry the lock as the app knows it (ExitNodeLockRule): locked, with the node
+        // when it can be used (it routes everything into the tunnel and reselects it) or
+        // without (it blocks and looks the node up); unlocked; or, never learned for the org,
+        // nothing (it blocks until its own fetch answers).
+        var lockProblem: ExitNodeLockProblem?
         switch await resolveExitNodePlan(orgId: currentOrg.orgId) {
         case .use(let gateway):
             tunnelOptions["gatewaySiteResourceId"] = NSNumber(value: gateway.siteResourceId)
             tunnelOptions["gatewaySiteIds"] = gateway.siteIds.map { NSNumber(value: $0) } as NSArray
-            // The extension enforces a lock itself (ExitNodeLockGuard), also when the app
-            // isn't running: it routes everything into the tunnel and reselects this node.
-            let server = accountManager.getServerSettings(
-                userId: activeAccount.userId, orgId: currentOrg.orgId)
-            if server?.lockedExitNode == gateway.siteResourceId {
-                tunnelOptions[ExitNodeLockOptions.lockedKey] = NSNumber(value: true)
-            }
         case .noExitNode:
             break
         case .refuse(let problem):
-            throw ExitNodeLockError(problem: problem)
+            lockProblem = problem
+        }
+        if let locked = accountManager.knownExitNodeLock(
+            userId: activeAccount.userId, orgId: currentOrg.orgId)
+        {
+            tunnelOptions[ExitNodeLockOptions.lockedKey] = NSNumber(value: locked)
+        } else {
+            lockProblem = lockProblem ?? .settingsUnknown
         }
 
         tunnelOptions["mtu"] = NSNumber(value: configManager.getTunnelMTU())
@@ -911,7 +933,7 @@ class TunnelManager: NSObject, ObservableObject {
             tunnelOptions["postures"] = posturesDict as NSDictionary
         }
 
-        return tunnelOptions
+        return TunnelStartOptions(options: tunnelOptions, lockProblem: lockProblem)
     }
 
     /// Key for the JSON start-config blob in `NETunnelProviderProtocol.providerConfiguration`.
@@ -974,30 +996,24 @@ class TunnelManager: NSObject, ObservableObject {
             return
         }
 
-        let built: [String: NSObject]?
-        do {
-            built = try await buildTunnelOptions()
-        } catch let error as ExitNodeLockError {
-            // The saved start config predates this: an OS start from it would bring the tunnel
-            // up without the locked node, or start and fail over and over. Turn on-demand off
-            // and stop the tunnel instead. A failed lookup only keeps the saved config, which
-            // still names the locked node.
-            os_log(
-                "refreshProviderConfiguration: the org's locked exit node can't be used",
-                log: logger, type: .error)
-            if error.problem != .lookupFailed, isOnDemandEnabled || isNEConnected {
-                await refuseForExitNodeLock(error.problem)
-            }
-            return
-        } catch {
-            return
-        }
-        guard let tunnelOptions = built else {
+        guard let built = await buildTunnelOptions() else {
             os_log(
                 "refreshProviderConfiguration: could not build tunnel options",
                 log: logger, type: .info)
             return
         }
+        if let problem = built.lockProblem, !problem.refusesConnect {
+            // A failed fetch or lookup: keep the saved start config, which holds what was last
+            // known (the locked node, or the lock state). The extension blocks and looks it up
+            // itself; the app neither stops the tunnel nor turns on-demand off for the lock.
+            os_log(
+                "refreshProviderConfiguration: the exit node lock couldn't be checked; keeping the saved start config",
+                log: logger, type: .info)
+            return
+        }
+        // A lock the server says can't be used is saved too, without the node: a start from it
+        // blocks traffic rather than run without the node.
+        let tunnelOptions = built.options
 
         do {
             try persistTunnelStartConfig(tunnelOptions, on: manager)
@@ -1039,10 +1055,10 @@ class TunnelManager: NSObject, ObservableObject {
 
         if hasRules {
             // Require a complete start blob before saving rules so Connect can engage safely.
-            // None exists while the org's locked exit node can't be used; Connect says why.
-            guard let tunnelOptions = try? await buildTunnelOptions() else {
+            // One with the org's lock but without a usable node blocks traffic when started.
+            guard let tunnelOptions = await buildTunnelOptions()?.options else {
                 os_log(
-                    "On-demand rules not saved: tunnel options unavailable (not signed in, or the org's locked exit node can't be used)",
+                    "On-demand rules not saved: tunnel options unavailable (not signed in?)",
                     log: logger, type: .error)
                 return
             }
@@ -1089,21 +1105,14 @@ class TunnelManager: NSObject, ObservableObject {
         }
     }
 
-    /// Refuses, or ends, a tunnel because the org's locked exit node can't be used, and says
-    /// why. `disconnect()` turns on-demand off, so the OS neither starts the tunnel again from
-    /// a saved start config (which would come up without the node) nor keeps retrying; the
-    /// next Connect fetches the settings again. iOS and macOS have no "block traffic while the
-    /// VPN is down" outside MDM, so this leaves the device off the VPN, not on it without the
-    /// exit node.
-    private func refuseForExitNodeLock(_ problem: ExitNodeLockProblem) async {
+    /// Refuses a Connect because the server says the org's locked exit node can't be used, and
+    /// says why: an alert on iOS (now, or when the app next opens), the menu and a notification
+    /// on the Mac. Nothing was running, so nothing is stopped and on-demand isn't touched. A
+    /// running tunnel is never stopped for the lock: its extension blocks traffic and the app
+    /// shows why (`exitNodeLockBlockingStatus`).
+    private func refuseToConnect(_ problem: ExitNodeLockProblem) async {
         let message = problem.message
         os_log("Exit node lock: %{public}@", log: logger, type: .error, message)
-        await MainActor.run {
-            self.lockedGatewayWatch.reset()
-        }
-        await disconnect()
-        // disconnect() clears connectionErrorMessage; set it after so iOS shows it as an alert
-        // (now, or when the app next opens) and the Mac menu lists it.
         await MainActor.run {
             self.lastConnectionError = message
             self.connectionErrorMessage = message
@@ -1112,6 +1121,75 @@ class TunnelManager: NSObject, ObservableObject {
         #if os(macOS)
             await AlertManager.shared.showConnectionErrorNotification(
                 title: ExitNodeLockProblem.title, message: message)
+        #endif
+    }
+
+    /// Asks the tunnel extension how the exit node lock stands (`ExitNodeLockMessage`) and
+    /// publishes its blocking reason. With `refresh`, it first checks olm's org and fetches the
+    /// client settings (after an org switch or a settings change). Provider messages don't go
+    /// through the network, so this works while the extension blocks traffic.
+    func refreshExtensionLockState(refresh: Bool = false) async {
+        var state: ExitNodeLockState?
+        if providerIsRunning(),
+            let session = tunnelManager?.connection as? NETunnelProviderSession
+        {
+            let message = refresh ? ExitNodeLockMessage.refresh : ExitNodeLockMessage.state
+            let reply = await Self.sendProviderMessage(message, on: session)
+            state = reply.flatMap { try? JSONDecoder().decode(ExitNodeLockState.self, from: $0) }
+        }
+        let status = state?.problem.map(\.blockingStatus)
+        await MainActor.run {
+            if self.exitNodeLockBlockingStatus != status {
+                self.exitNodeLockBlockingStatus = status
+            }
+        }
+    }
+
+    /// Sends `message` to the extension and returns its reply, nil when it has none, can't be
+    /// reached or doesn't answer within `timeout`.
+    nonisolated private static func sendProviderMessage(
+        _ message: Data, on session: NETunnelProviderSession, timeout: TimeInterval = 3
+    ) async -> Data? {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Data?, Never>) in
+            let reply = ProviderReply(continuation)
+            do {
+                try session.sendProviderMessage(message) { data in reply.resume(data) }
+            } catch {
+                reply.resume(nil)
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { reply.resume(nil) }
+        }
+    }
+
+    /// Resumes a provider message's continuation once, by its reply or its timeout.
+    nonisolated private final class ProviderReply: @unchecked Sendable {
+        private let lock = NSLock()
+        private var continuation: CheckedContinuation<Data?, Never>?
+
+        init(_ continuation: CheckedContinuation<Data?, Never>) {
+            self.continuation = continuation
+        }
+
+        func resume(_ data: Data?) {
+            lock.lock()
+            let pending = continuation
+            continuation = nil
+            lock.unlock()
+            pending?.resume(returning: data)
+        }
+    }
+
+    /// Asks for permission to show notifications on iOS, where the tunnel extension posts one
+    /// when it blocks traffic for the org's exit node lock. Only asks once; the Mac's extension
+    /// doesn't post them.
+    private func requestLockNotificationAuthorization() async {
+        #if os(iOS)
+            let center = UNUserNotificationCenter.current()
+            guard await center.notificationSettings().authorizationStatus == .notDetermined else {
+                return
+            }
+            _ = try? await center.requestAuthorization(options: [.alert, .sound])
         #endif
     }
 
@@ -1281,19 +1359,20 @@ class TunnelManager: NSObject, ObservableObject {
     /// fetched settings keep applying. Nothing is saved or published when they haven't changed,
     /// so polling doesn't rewrite the account file or redraw the views.
     ///
-    /// When they say the org locks an exit node that is unavailable, a running tunnel comes
-    /// down and on-demand goes off: it must not keep routing, or start, without that node.
+    /// A running tunnel's extension enforces the exit node lock itself: when the settings
+    /// changed, it is asked to fetch them now too. The app never stops the tunnel or turns
+    /// on-demand off for the lock.
     func refreshClientSettings() async {
-        await fetchClientSettings()
-        guard isNEConnected || isOnDemandEnabled,
-            let problem = ExitNodeLockProblem.from(configManager.serverSettings)
-        else { return }
-        await refuseForExitNodeLock(problem)
+        guard await fetchClientSettings(), isNEConnected else { return }
+        await refreshExtensionLockState(refresh: true)
     }
 
-    /// `refreshClientSettings` without acting on the exit node lock, for building the tunnel's
-    /// options, which refuses by itself.
-    private func fetchClientSettings() async {
+    /// Fetches the current org's settings and keeps them by `ExitNodeLockRule`: a 2xx answer
+    /// replaces them; the server's "route not found" 404 means none, unless they lock the exit
+    /// node, which a 404 never lifts; a failure keeps them. Returns whether the kept settings
+    /// changed.
+    @discardableResult
+    private func fetchClientSettings() async -> Bool {
         guard let org = authManager.currentOrg, let userId = accountManager.activeAccount?.userId
         else {
             await MainActor.run {
@@ -1301,21 +1380,43 @@ class TunnelManager: NSObject, ObservableObject {
                     configManager.setActiveOrg(id: nil, name: nil, serverSettings: nil)
                 }
             }
-            return
+            return false
         }
 
+        var changed = false
+        var lockLearned = false
         do {
-            let settings = try await authManager.apiClient.getMyClientSettings(orgId: org.orgId)
-            await MainActor.run {
-                if accountManager.getServerSettings(userId: userId, orgId: org.orgId) != settings {
+            let answer = try await authManager.apiClient.getMyClientSettings(orgId: org.orgId)
+            (changed, lockLearned) = await MainActor.run { () -> (Bool, Bool) in
+                let kept = accountManager.getOrgSettings(userId: userId, orgId: org.orgId)
+                let fetched = kept.serverSettingsFetched == true
+                switch ExitNodeLockCache.update(
+                    after: answer, cached: kept.serverSettings, fetched: fetched)
+                {
+                case .keep:
+                    os_log(
+                        "Client settings: the server has no settings route (HTTP 404); keeping the org's exit node lock",
+                        log: logger, type: .error)
+                    return (false, false)
+                case .store(let settings):
+                    guard kept.serverSettings != settings || !fetched else { return (false, false) }
                     accountManager.setServerSettings(
                         userId: userId, orgId: org.orgId, settings: settings)
+                    return (
+                        kept.serverSettings != settings,
+                        settings?.exitNodeLocked == true
+                            && kept.serverSettings?.exitNodeLocked != true
+                    )
                 }
             }
         } catch {
             os_log(
                 "Failed to fetch client settings: %{public}@", log: logger, type: .error,
                 error.localizedDescription)
+        }
+        if lockLearned {
+            // The extension tells the user when it blocks traffic for the lock (iOS).
+            await requestLockNotificationAuthorization()
         }
 
         await MainActor.run {
@@ -1326,6 +1427,7 @@ class TunnelManager: NSObject, ObservableObject {
             configManager.setActiveOrg(id: org.orgId, name: org.name, serverSettings: server)
             reloadSavedExitNode()
         }
+        return changed
     }
 
     /// Keeps the server's settings fresh for as long as the calling task lives. Settings runs
@@ -1367,23 +1469,25 @@ class TunnelManager: NSObject, ObservableObject {
     /// After an org switch: reload the saved choice for the new org, refresh the list, and if
     /// the tunnel is up apply that choice live without wiping other orgs' saved nodes.
     func syncExitNodeAfterOrgSwitch() async {
-        await refreshClientSettings()
+        await fetchClientSettings()
         await refreshExitNodes()
 
         guard isNEConnected else { return }
 
-        // The new org locks an exit node: route through it or nothing. Neither the previous
-        // org's gateway nor none may stay in use. (One the server reports unavailable was
-        // already refused by refreshClientSettings above.)
-        if let server = configManager.serverSettings, server.exitNodeLocked == true,
-            ExitNodeLockProblem.from(server) == nil
-        {
+        // The extension follows olm to the new org and enforces its lock itself (blocking
+        // until it knows); ask it to now rather than at its next status poll.
+        await refreshExtensionLockState(refresh: true)
+
+        // The new org locks an exit node that can't be used here: leave the gateway to the
+        // extension, which blocks traffic until it can be used. Neither the previous org's
+        // gateway nor none is selected, and the tunnel stays up.
+        if let server = configManager.serverSettings, server.exitNodeLocked == true {
             let orgId = authManager.currentOrg?.orgId
             let gateways = gatewayResourcesOrgId == orgId ? gatewayResources : nil
-            if case .refuse(let problem) = ExitNodePlan.decide(
+            if case .refuse = ExitNodePlan.decide(
                 server: server, saved: nil, orgNode: nil, gateways: gateways)
             {
-                await refuseForExitNodeLock(problem)
+                await refreshProviderConfigurationIfOnDemandEnabled()
                 return
             }
         }
@@ -1556,46 +1660,6 @@ class TunnelManager: NSObject, ObservableObject {
         return plan
     }
 
-    /// olm isn't routing through the org's locked exit node (see `LockedGatewayWatch`). Fetches
-    /// the settings again: when the lock is gone nothing happens; when the node is still listed
-    /// it is selected again (a lock added while connected, or olm missing it at connect);
-    /// otherwise the tunnel comes down with the reason.
-    private func enforceLockedExitNode() async {
-        guard let orgId = authManager.currentOrg?.orgId else { return }
-        await fetchClientSettings()
-        let server = configManager.serverSettings
-        guard server?.exitNodeLocked == true else { return }
-
-        var gateways: [SiteResource]? = []
-        if ExitNodePlan.needsList(server: server, saved: nil, orgNode: nil) {
-            gateways = try? await authManager.apiClient.listGatewayResources(orgId: orgId)
-        }
-        switch ExitNodePlan.decide(server: server, saved: nil, orgNode: nil, gateways: gateways) {
-        case .use(let node):
-            do {
-                _ = try await socketManager.selectGateway(
-                    siteResourceId: node.siteResourceId, siteIds: node.siteIds)
-                await MainActor.run {
-                    self.gatewayUpdateGeneration += 1
-                    self.hasOlmGatewayStatus = true
-                    self.olmGatewayResourceId = node.siteResourceId
-                }
-                os_log("Routing through the org's locked exit node again", log: logger, type: .info)
-            } catch {
-                os_log(
-                    "Could not select the locked exit node: %{public}@", log: logger, type: .error,
-                    error.localizedDescription)
-                await refuseForExitNodeLock(.notInUse)
-            }
-        case .refuse(let problem):
-            // Connected, the problem is that traffic left the node; a failed lookup doesn't
-            // tell the user more.
-            await refuseForExitNodeLock(problem == .lookupFailed ? .notInUse : problem)
-        case .noExitNode:
-            break
-        }
-    }
-
     func switchOrg(orgId: String) async {
         // Only switch if tunnel is connected
         guard isNEConnected else {
@@ -1719,17 +1783,11 @@ class TunnelManager: NSObject, ObservableObject {
                             }
                         }
 
-                        // While the org locks an exit node, olm must be routing through it.
-                        let lockUnmet = await MainActor.run { () -> Bool in
-                            self.lockedGatewayWatch.observe(
-                                now: ProcessInfo.processInfo.systemUptime,
-                                live: registered && socketStatus.connected,
-                                lockedId: self.configManager.serverSettings?.lockedExitNode,
-                                gatewayActive: socketStatus.gatewayActive == true,
-                                gatewayId: socketStatus.gatewaySiteResourceId)
-                        }
-                        if lockUnmet {
-                            await self.enforceLockedExitNode()
+                        // The extension enforces the org's exit node lock; show its reason
+                        // when it blocks traffic (every few polls).
+                        self.lockStatePollCount += 1
+                        if self.lockStatePollCount % Self.lockStatePollEvery == 1 {
+                            await self.refreshExtensionLockState()
                             if Task.isCancelled || !self.isPollingSocket { break }
                         }
 
@@ -1832,13 +1890,16 @@ class TunnelManager: NSObject, ObservableObject {
         gatewayUpdateGeneration += 1
         hasOlmGatewayStatus = false
         olmGatewayResourceId = nil
-        lockedGatewayWatch.reset()
     }
 
     private func stopSocketPolling() {
         isPollingSocket = false
         socketPollingTask?.cancel()
         socketPollingTask = nil
+        lockStatePollCount = 0
+        Task { @MainActor in
+            if self.exitNodeLockBlockingStatus != nil { self.exitNodeLockBlockingStatus = nil }
+        }
 
         // Clear cached values
         lastTunnelStatus = nil
