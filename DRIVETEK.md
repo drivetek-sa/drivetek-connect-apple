@@ -45,12 +45,14 @@ been built or run (see [macOS](#macos)).
 
 ## A locked exit node fails closed
 
-**Built, not yet run on a device.** On terra (17 Dec 2026, Xcode 27.3):
-`scripts/test-exit-node-lock.sh` passes, as do `make build` and unsigned
-`xcodebuild build` of both the `DrivetekConnect` (macOS) and
-`DrivetekConnectiOS` schemes. Connecting against a server that locks the node
-is untested, and so is everything below that only a device shows (see
-[What remains](#what-remains)).
+**Not yet built since the review fixes, never run on a device.** The first
+version built on terra (17 Dec 2026, Xcode 27.3: `scripts/test-exit-node-lock.sh`,
+`make build`, unsigned `xcodebuild build` of the `DrivetekConnect` (macOS) and
+`DrivetekConnectiOS` schemes). The changes below that follow the review (the
+lock rule, the extension owning the blocking, the server's addresses, the
+start-up retry, the redirect guard) haven't been compiled yet: terra was
+offline. Connecting against a server that locks the node is untested, and so
+is everything below that only a device shows (see [What remains](#what-remains)).
 
 An organization can lock the exit node in its client settings (`GET
 /org/:orgId/my-client-settings` → `exitNodeLocked: true` with
@@ -58,57 +60,79 @@ An organization can lock the exit node in its client settings (`GET
 node can't be used (no lookup and no cached list with it, a disabled or
 deleted node), and while connected keeps going when olm drops the gateway.
 These apps route only through the locked node or block (decisions in
-`ExitNodePlan` in `Shared/Model/Models.swift`, used by
-`Shared/TunnelManager.swift`, and `ExitNodeLockProblem`,
-`LockedGatewayWatch` and `ExitNodeLockEnforcer` in
+`ExitNodePlan` and `ExitNodeLockCache` in `Shared/Model/Models.swift`, used by
+`Shared/TunnelManager.swift`, and `ExitNodeLockRule`, `ExitNodeLockProblem`,
+`ExitNodeLockEnforcer` and the rest of
 `Shared/Model/ExitNodeLockEnforcement.swift`, which the tunnel extension
 compiles too):
 
+- **The lock rule** (`ExitNodeLockRule`; the desktop, CLI and Android apps
+  follow the same one). A lock known for an org is lifted only by a
+  successful (2xx) settings answer that says unlocked; any error, timeout or
+  404 keeps it. With nothing known for the org, the server's own JSON "route
+  not found" 404 (`notFoundMiddleware`: `The requests url is not found - …`)
+  means a server without client settings, so unlocked; any other failure
+  leaves it unknown, which blocks like a lock and retries every minute. The
+  app keeps what it learned per org (`serverSettings`, and
+  `serverSettingsFetched` so "manages none" differs from "never fetched");
+  the extension starts from what the app put in the start options.
 - **The server says it's unavailable.** Drivetek's server adds
   `exitNodeLockUnavailable: true` and `exitNodeLockUnavailableReason`
   (`notGateway`, `disabled`, `noSites`, `noAccess`; an unknown reason gets the
-  generic message) when no locked node is usable. Connect builds no tunnel
-  options, so neither a start nor an on-demand start config goes out, and the
-  app says why ("Your organization requires an exit node that is disabled, so
-  Drivetek Connect won't connect. Ask your administrator."): an alert on iOS
-  (when the app is next open, if it wasn't), the menu and a notification on
-  the Mac, and the error App Intents report. A stock server never sends these
-  fields.
+  generic message) when no locked node is usable. Connect then doesn't start
+  a tunnel that could only block, and says why ("Your organization requires
+  an exit node that is disabled, so Drivetek Connect won't connect. Ask your
+  administrator."): an alert on iOS (when the app is next open, if it
+  wasn't), the menu and a notification on the Mac, and the error App Intents
+  report. A stock server never sends these fields.
 - **Locked, but unusable here.** Without the flag (a stock server, or a change
   since the settings were fetched) the node is looked up in the org's exit
   node list on every connect. Not listed (disabled, deleted, no site, no
-  access): refused. When the lookup fails, the last list fetched for the org
-  is used only if it has the node; otherwise refused.
+  access): Connect refuses, as above. When the lookup fails, the last list
+  fetched for the org is used if it has the node; otherwise the tunnel starts
+  with the lock but without the node, and the extension blocks and looks it
+  up itself.
 - **Nothing stands in for it.** The user's saved choice, the org's section of
   `drivetek-connect.json` and "no exit node" never replace a locked node, and
   the pickers stay locked. An org switch while connected selects the new
-  org's locked node or disconnects.
+  org's locked node, or leaves the gateway to the extension, which blocks.
 - **Nothing leaves outside the tunnel while locked.** olm puts the IPv4
   default route in the network settings it hands the extension only while a
   gateway is active, and never sets up IPv6. While the org locks its exit
-  node, the extension adds the IPv4 and IPv6 default routes to whatever olm
-  gives (`PacketTunnel/Shared/LockedTunnelRoutes.swift`, applied in
-  `TunnelAdapter`): from the start, before olm registers and applies the node
-  (the extension applies only the default routes, with placeholder addresses,
-  before it starts olm); during the 10 seconds' grace; and after the server
-  clears the gateway, or olm stops or clears its settings. While no site owns
-  the gateway's AllowedIP, WireGuard finds no peer for those packets and drops
-  them: traffic is blocked, not sent outside the tunnel. No exit node carries
-  IPv6 (olm's gateway claims IPv4 only), so IPv6 is dropped the whole time.
-  The extension's own connections don't follow these routes: Network
-  Extension keeps a provider's own sockets out of its tunnel on iOS and macOS,
-  which olm relies on too (its `physical_bind_other.go`). olm resolves the
-  server for its websocket with its own UDP queries to the physical network's
-  DNS servers (`PublicDNS`, which the extension reports with
-  `setSystemDNS`), so reconnecting works while traffic is blocked.
-- **The extension enforces it itself** (`PacketTunnel/Shared/ExitNodeLockGuard.swift`,
+  node (or whether it does is unknown), the extension adds the IPv4 and IPv6
+  default routes to whatever olm gives (`PacketTunnel/Shared/LockedTunnelRoutes.swift`,
+  applied in `TunnelAdapter`): from the start, before olm registers and
+  applies the node (the extension applies only the default routes, with
+  placeholder addresses, before it starts olm; it tries three times and, if
+  that still fails, fails the start rather than run olm without them); during
+  the 10 seconds' grace; and after the server clears the gateway, or olm stops
+  or clears its settings. While no site owns the gateway's AllowedIP,
+  WireGuard finds no peer for those packets and drops them: traffic is
+  blocked, not sent outside the tunnel. No exit node carries IPv6 (olm's
+  gateway claims IPv4 only), so IPv6 is dropped the whole time. The
+  extension's own connections don't follow these routes: Network Extension
+  keeps a provider's own sockets out of its tunnel on iOS and macOS, which olm
+  relies on too (its `physical_bind_other.go`). olm resolves the server for
+  its websocket with its own UDP queries to the physical network's DNS servers
+  (`PublicDNS`, which the extension reports with `setSystemDNS`), so
+  reconnecting works while traffic is blocked.
+- **The server stays reachable for the app.** The app's own API calls are
+  not the provider's, so the extension excludes the server's addresses from
+  the forced routes (host routes, at most four IPv4 and four IPv6). It looks
+  the server up at start (waiting at most 2 seconds before blocking), when
+  blocking starts and on network changes, and keeps the last answer when a
+  lookup fails. Nothing else is excluded. The app also asks the extension,
+  over provider messages (`ExitNodeLockMessage`), how the lock stands, which
+  needs no network at all.
+- **The extension enforces it** (`PacketTunnel/Shared/ExitNodeLockGuard.swift`,
   running `ExitNodeLockEnforcer`), so the lock holds when the app isn't
   running: on-demand and Always On starts, an administrator's change while the
-  app is closed. The app adds `exitNodeLocked` to the start options (the
-  locked node's resource and site IDs were already in them, as
-  `gatewaySiteResourceId` and `gatewaySiteIds`, and the session cookie name
-  when the config overrides it), so a start from the saved on-demand config
-  carries it too. The extension then:
+  app is closed. The app adds `exitNodeLocked` to the start options (true or
+  false as it last learned it, absent when it never did; the locked node's
+  resource and site IDs were already in them, as `gatewaySiteResourceId` and
+  `gatewaySiteIds`, and the session cookie name when the config overrides
+  it), so a start from the saved on-demand config carries it too. The
+  extension then:
   - reads olm's status (Go export `getOlmStatus`, olm's API `/status` through
     its socket) and, when olm hasn't routed through the locked node for 10
     seconds, selects it again with those of its sites olm has peers for (Go
@@ -116,67 +140,87 @@ compiles too):
     blocked;
   - fetches the org's client settings itself, with the session token the
     start options already carry for olm (`userToken`): at start, every 5
-    minutes (every minute while blocked or after a failed fetch), and when olm
-    stops routing through the node. A lock lifted stops the blocking; one added
-    (also to a tunnel started unlocked) or moved to another node starts it and
-    looks the node up in the org's exit node list; one reported unavailable
-    keeps blocking. It follows olm's org after an org switch;
+    minutes (every minute while blocked, unknown or after a failed fetch),
+    when olm stops routing through the node, at once when olm switches orgs
+    (the new org's lock counts as unknown until then), and when the app asks.
+    It reads the answers by the lock rule above. A lock lifted stops the
+    blocking; one added (also to a tunnel started unlocked) or moved to
+    another node starts it and looks the node up in the org's exit node list;
+    one reported unavailable keeps blocking. The session cookie is set by
+    hand, so redirects to another host, port or to HTTP are refused (the
+    app's `APIClient` does the same, `SessionCookieRedirectGuard`);
   - never stops the tunnel. A system start that stopped itself would be
     started again by on-demand at once, over and over, with traffic going out
     directly between tries. Staying up and blocking is the fail-closed state.
     It says why: a notification on iOS ("… Drivetek Connect blocks internet
     traffic until it can be used. Open the app to disconnect, or ask your
-    administrator."); the Mac's system extension runs as root, outside the
-    user's session, so there it only logs. When the app runs, its own checks
-    (below) disconnect with the reason and turn on-demand off.
-- **While connected, in the app.** Settings fetched later (Settings polls
-  every 10 seconds while open; sign-in and org switches fetch too) that
-  report the node unavailable stop the tunnel and turn on-demand off, as does
-  rebuilding the on-demand start config at launch and on foreground. The app
-  also watches olm's status: when it hasn't routed through the locked node for
-  10 seconds (the server pushes a gateway disable when a node is disabled or
-  loses its sites or access, or olm couldn't set it up), the app fetches the
-  settings again, selects the node again if the server still lists it (a lock
-  added while connected), and otherwise disconnects and says so.
-- **What "refuse" leaves.** Turning on-demand off is what keeps the system
-  from starting the tunnel again from a saved start config. Once the app has
-  disconnected (or the user has), the device is off the VPN and traffic goes
-  out directly, as with the VPN off; it is never on the VPN without the exit
-  node. Connect again once the administrator has fixed it.
+    administrator."), withdrawn when the reason goes away; the Mac's system
+    extension runs as root, outside the user's session, so there it only
+    logs.
+- **In the app, while connected.** The app never disconnects or turns
+  on-demand off because of the lock, nor because a lookup failed: the
+  extension owns the blocking. Every 3 seconds while connected it asks the
+  extension for its state and, while it blocks for a known reason, shows why
+  with a Disconnect button (the home screen on iOS, the menu on the Mac).
+  Settings fetched later (Settings polls every 10 seconds while open; sign-in
+  and org switches fetch too) that change ask the extension to fetch them
+  now. Rebuilding the on-demand start config at launch and on foreground
+  saves the lock as known, with the node or, when the server says it can't
+  be used, without it (a start from it blocks); when the settings or the node
+  couldn't be checked, it keeps the saved config. On iOS the app asks for
+  permission to show notifications when it connects to a locked org or first
+  learns the lock, so the extension's notification can be shown.
 - **Unlocked** (`exitNodeLocked: false`, a default the user may change) and
   unmanaged orgs route as before. The extension only fetches the org's
-  settings at start and every 5 minutes, to notice a lock being added.
+  settings at start and every 5 minutes, to notice a lock being added, and a
+  failed fetch changes nothing once the org is known to be unlocked.
 
 Tests: `scripts/test-exit-node-lock.sh` on a Mac compiles
 `scripts/exit-node-lock-tests/` with `Models.swift`,
 `ExitNodeLockEnforcement.swift` and `LockedTunnelRoutes.swift` and runs it
-(the project has no XCTest target).
+(the project has no XCTest target). Besides the deciders, it covers the lock
+rule and the app's kept settings, the settings and route-not-found decoding,
+the redirect policy, the refresh spacing (an org switch fetches at once), the
+state the extension reports, and the server address exclusions. The guard's
+I/O (olm, URLSession, timers) and `TunnelManager` aren't covered.
 
 ### What remains
 
 - **Never run on a device.** That the provider's own sockets bypass the
   forced routes, that the extension's settings fetches resolve the server's
   name while traffic is blocked (they use the system resolver; if they fail,
-  the extension keeps blocking with what it knew), that apps fall back to IPv4
-  quickly with IPv6 blocked, and that the extension may post notifications on
-  iOS are Apple's behavior, unchecked here.
+  the extension keeps blocking with what it knew), that the app's API calls
+  reach the server through the excluded addresses (its name lookups may not,
+  unless cached or the resolver is on the local network; the provider
+  messages don't depend on them), that provider messages reach the Mac's
+  system extension, that apps fall back to IPv4 quickly with IPv6 blocked,
+  and that the extension may post notifications on iOS with the app's
+  permission are Apple's behavior, unchecked here.
+- **The local network.** Default routes don't cover directly connected
+  networks: the local subnet, and a DNS resolver on it, stay reachable outside
+  the tunnel while blocked (neither `includeAllNetworks` nor `enforceRoutes`
+  is set).
 - **olm's own exclusions.** While the gateway is active, olm excludes from
   the tunnel (IPv4 host routes) the server's addresses, the sites' and exit
   node's WireGuard endpoints and the upstream DNS servers, so other apps'
   traffic to exactly those addresses goes out directly, as in unlocked exit
-  node mode. The extension keeps them.
+  node mode. The extension keeps them, and adds the server's own while it
+  blocks (other apps' traffic to the server's addresses goes out directly
+  too).
 - **IPv6-only DNS.** With IPv6 blocked, a network whose DNS servers answer only
   over IPv6 leaves apps without name resolution while locked, unless DNS
   override is on (apps then ask olm's DNS proxy inside the tunnel).
-- **Before the first fetch.** An on-demand config saved by a build without
-  this has no `exitNodeLocked`: such a start doesn't block until the
-  extension's first settings fetch finds the lock (or the app, at launch or
-  foreground, saves a new one).
+- **Start configs from before this.** An on-demand config saved by a build
+  without this has no `exitNodeLocked`, so the lock is unknown: such a start
+  blocks until the extension's first fetch answers (or the app, at launch or
+  foreground, saves a new one). An unlocked org's traffic is blocked meanwhile,
+  and longer if the server can't be reached.
 - **An expired session.** When the server refuses the session token, the
-  extension stops fetching and keeps enforcing what it last knew; a lock
-  lifted or moved meanwhile reaches it only through the app.
-- **No kill switch once off.** After a disconnect, traffic goes out directly;
-  nothing here blocks traffic while the VPN is off.
+  extension stops fetching and keeps enforcing what it last knew (blocking,
+  if nothing); a lock lifted or moved meanwhile reaches it only through the
+  app.
+- **No kill switch once off.** After a disconnect (only the user's), traffic
+  goes out directly; nothing here blocks traffic while the VPN is off.
 
 ## Names
 
