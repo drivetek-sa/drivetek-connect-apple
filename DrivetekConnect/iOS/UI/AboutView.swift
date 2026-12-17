@@ -47,7 +47,7 @@ struct AboutView: View {
                 }
 
                 // Drivetek Connect is a rebranded build; AGPL-3.0 asks for a source link.
-                Link(destination: URL(string: "https://github.com/t1nk333r/drivetek-connect-apple")!) {
+                Link(destination: URL(string: "https://github.com/drivetek-sa/drivetek-connect-apple")!) {
                     HStack {
                         Text("Source (AGPL-3.0)")
                         Spacer()
@@ -65,7 +65,7 @@ struct AboutView: View {
             }
             
             Section {
-                Link(destination: URL(string: "https://github.com/t1nk333r/drivetek-connect-apple/blob/drivetek/DRIVETEK.md")!) {
+                Link(destination: URL(string: "https://github.com/drivetek-sa/drivetek-connect-apple/blob/drivetek/DRIVETEK.md")!) {
                     HStack {
                         Text("Documentation")
                         Spacer()

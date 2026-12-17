@@ -8,7 +8,7 @@ import os.log
 #if os(macOS)
 /// Installs the latest Drivetek Connect CLI (`drivetek-connect`) into /usr/local/bin, where
 /// its install script (get-cli.sh) puts it. Like that script, it takes the latest GitHub
-/// release of t1nk333r/drivetek-connect-cli, downloads this Mac's asset and checks it
+/// release of drivetek-sa/drivetek-connect-cli, downloads this Mac's asset and checks it
 /// against the release's SHA256SUMS. macOS asks for an administrator's password when that
 /// directory isn't writable, as Windows asks through UAC and Linux through polkit.
 final class CLIInstaller: ObservableObject {
@@ -27,8 +27,8 @@ final class CLIInstaller: ObservableObject {
     static let installDirectory = "/usr/local/bin"
     static let binaryName = "drivetek-connect"
     private static let releaseAPIURL = URL(
-        string: "https://api.github.com/repos/t1nk333r/drivetek-connect-cli/releases/latest")!
-    private static let releaseDownloadURL = "https://github.com/t1nk333r/drivetek-connect-cli/releases/download"
+        string: "https://api.github.com/repos/drivetek-sa/drivetek-connect-cli/releases/latest")!
+    private static let releaseDownloadURL = "https://github.com/drivetek-sa/drivetek-connect-cli/releases/download"
     private static let checksumsAsset = "SHA256SUMS"
     private static let userAgent = "drivetek-connect-macos-cli-installer"
 

@@ -42,7 +42,7 @@
 	<key>SUEnableInstallerLauncherService</key>
 	<true/>
 	<key>SUFeedURL</key>
-	<string>https://t1nk333r.github.io/drivetek-connect-apple/mac-client/appcast.xml</string>
+	<string>https://drivetek-sa.github.io/drivetek-connect-apple/mac-client/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>/9UPiULUgQjCoRH8yR2qdTrZTHLS0p1vSldfEu60xKQ=</string>
 	<key>CFBundleURLTypes</key>
