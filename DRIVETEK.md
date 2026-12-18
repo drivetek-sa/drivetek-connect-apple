@@ -196,7 +196,7 @@ until it supports them.
 | `loginHint` | string | Prefilled on the server's login page, usually the MDM's variable for the user's email. |
 | `alwaysOn` | boolean, default `false` | Connects on demand on every network once the user is signed in. Settings shows a locked "Every Network" row under "Connect Automatically On" instead of the choices. Turning it off goes back to the user's own choice. |
 | `autoUpdate` | `app` or `off`, default `app` | macOS: `off` doesn't start Sparkle and hides "Check for Updates…", so the MDM decides the version. Read at launch. |
-| `allowSignOut` | boolean, default `true` | `false` hides Log Out and removing accounts. Not in the shared set yet. |
+| `allowSignOut` | boolean, default `true` | `false` hides Log Out and removing accounts. |
 | `enrollmentKey` | string | A client enrollment key from the organization's server (below). After signing in, the app enrolls this device with it. |
 
 **Enrollment key.** Drivetek's server gives each organization client

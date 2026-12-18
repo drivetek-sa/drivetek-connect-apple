@@ -22,7 +22,7 @@ import os.log
 /// | `loginHint` | string | Prefilled on the server's login page (for example the MDM's `$EMAIL`). |
 /// | `alwaysOn` | boolean, default false | Connects automatically on every network; the user can't change it. |
 /// | `autoUpdate` | `app` or `off`, default `app` | macOS: `off` turns off the app's own updates, so the MDM controls the version. Read at launch. |
-/// | `allowSignOut` | boolean, default true | False hides Log Out and removing accounts. Drivetek's Apple apps only. |
+/// | `allowSignOut` | boolean, default true | False hides Log Out and removing accounts. |
 /// | `enrollmentKey` | string | A client enrollment key: after signing in, the app enrolls this device in the organization with it (`AuthManager.enrollDeviceIfManaged`). |
 ///
 /// The app reports how enrolling went back to the MDM as managed app feedback
