@@ -175,8 +175,10 @@ nonisolated final class LogFileWriter: @unchecked Sendable {
         self.url = url
     }
 
-    func write(_ severity: LogSeverity, _ message: String) {
-        guard severity >= LogSeverity.minimumForFile, url != nil else { return }
+    /// Appends message unless it's below `LogSeverity.minimumForFile`; `evenBelowMinimum` writes
+    /// it anyway, for the few debug messages worth keeping (`GoDebugLogFilter`).
+    func write(_ severity: LogSeverity, _ message: String, evenBelowMinimum: Bool = false) {
+        guard evenBelowMinimum || severity >= LogSeverity.minimumForFile, url != nil else { return }
         let line = LogLineFormat.format(date: Date(), severity: severity, message: message)
         queue.async { self.append(line) }
     }
@@ -242,6 +244,78 @@ nonisolated final class LogFileWriter: @unchecked Sendable {
         try? fm.removeItem(at: backup)
         try? fm.moveItem(at: url, to: backup)
         open(url)
+    }
+}
+
+/// Picks the Go tunnel library's DNS debug messages that the log file keeps, so the Logs view
+/// shows how a resource's name resolved: the records olm adds, and each lookup of a name under a
+/// resource's domain (its type, then whether a record answered or it went upstream or to the
+/// system's DNS). Lookups of other names stay out, which keeps everyday browsing out of the file
+/// and the file from filling up. A few rare messages about the DNS servers themselves are kept
+/// too. The message texts are olm v1.11.2's (`dns/dns_proxy.go`, `dns/sysresolver.go`).
+nonisolated final class GoDebugLogFilter: @unchecked Sendable {
+    static let shared = GoDebugLogFilter()
+
+    private let lock = NSLock()
+    /// Lowercased parent domains of the names olm has records for, e.g. `edge.aloqaili.xyz`.
+    private var zones: Set<String> = []
+
+    /// Whether the debug message is kept in the log file. Records the domains of added records.
+    func keeps(_ message: String) -> Bool {
+        if let name = Self.name(in: message, after: "Adding dns record for domain ") {
+            // The parent of drop.edge.example.com, or of *.edge.example.com, is edge.example.com.
+            // A name whose parent would be a top-level domain (example.com) is its own zone, so
+            // lookups of every .com name aren't kept.
+            let normalized = Self.normalize(name)
+            let parent = normalized.firstIndex(of: ".").map { String(normalized[normalized.index(after: $0)...]) }
+            lock.lock()
+            zones.insert(parent.flatMap { $0.contains(".") ? $0 : nil } ?? normalized)
+            lock.unlock()
+            return true
+        }
+        if message.hasPrefix("Found local PTR record for ")
+            || (message.hasPrefix("Found ") && message.contains(" local record(s) for "))
+        {
+            return true
+        }
+        for prefix in ["DNS query for ", "No local record for ", "Query for "] {
+            if let name = Self.name(in: message, after: prefix) {
+                return isUnderZone(Self.normalize(name))
+            }
+        }
+        return Self.keptAlways.contains { message.hasPrefix($0) }
+    }
+
+    private static let keptAlways = [
+        "Primary DNS failed, trying secondary",
+        "System DNS candidates changed",
+        "Discarding DNS server",
+        "TCP retry of truncated answer",
+    ]
+
+    private func isUnderZone(_ name: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        var suffix = Substring(name)
+        while true {
+            if zones.contains(String(suffix)) { return true }
+            guard let dot = suffix.firstIndex(of: ".") else { return false }
+            suffix = suffix[suffix.index(after: dot)...]
+        }
+    }
+
+    /// The word after prefix, without a trailing comma, when message starts with prefix.
+    private static func name(in message: String, after prefix: String) -> String? {
+        guard message.hasPrefix(prefix) else { return nil }
+        let word = message.dropFirst(prefix.count).prefix { $0 != " " && $0 != "," }
+        return word.isEmpty ? nil : String(word)
+    }
+
+    /// Lowercased, without the trailing dot of a fully qualified name.
+    private static func normalize(_ name: String) -> String {
+        var name = name.lowercased()
+        if name.hasSuffix(".") { name.removeLast() }
+        return name
     }
 }
 

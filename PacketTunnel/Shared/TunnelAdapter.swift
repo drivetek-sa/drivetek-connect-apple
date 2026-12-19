@@ -89,10 +89,15 @@ public class TunnelAdapter {
     private var networkTransitionMonitor: NetworkTransitionMonitor?
     public init(with packetTunnelProvider: NEPacketTunnelProvider) {
         self.packetTunnelProvider = packetTunnelProvider
-        // Write Go's log messages to the log file too, for the app's Logs view.
+        // Write Go's log messages to the log file too, for the app's Logs view, with the DNS
+        // debug messages that explain how a resource's name resolved.
         goLoggerSetFileSink { level, message in
             guard let message else { return }
-            LogFileWriter.shared.write(LogSeverity(goLevel: level), String(cString: message))
+            let severity = LogSeverity(goLevel: level)
+            let text = String(cString: message)
+            LogFileWriter.shared.write(
+                severity, text,
+                evenBelowMinimum: severity == .debug && GoDebugLogFilter.shared.keeps(text))
         }
         // Set log level for Go logger to debug
         DrivetekConnectGo.setLogLevel(Int32(LogLevel.debug.rawValue))
