@@ -135,7 +135,7 @@ struct AddAccountSheet: View {
                 subtitle: "Log in to Drivetek or to your own server.")
 
             Picker("Server", selection: $server) {
-                serverOption(title: "Drivetek", detail: "p.aloqaili.xyz")
+                serverOption(title: "Drivetek", detail: "connect.aloqaili.xyz")
                     .tag(Server.drivetek)
                 serverOption(title: "Self-hosted or dedicated", detail: "Your organization's own server")
                     .tag(Server.selfHosted)

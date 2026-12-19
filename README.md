@@ -1,11 +1,11 @@
 # Drivetek Connect for macOS and iOS
 
 Drivetek Connect connects your Mac, iPhone or iPad to your organization's
-private resources through Drivetek's server at `p.aloqaili.xyz`, or a
+private resources through Drivetek's server at `connect.aloqaili.xyz`, or a
 self-hosted one. The macOS app lives in the menu bar; the iOS app adds a Live
 Activity, widgets, Shortcuts and Drop, which sends files between devices.
 
-Based on [Pangolin by Fossorial, Inc.](https://github.com/fosrl/apple), AGPL-3.0.
+Licensed under the AGPL-3.0 ([LICENSE](LICENSE)).
 
 ## Download & Install
 

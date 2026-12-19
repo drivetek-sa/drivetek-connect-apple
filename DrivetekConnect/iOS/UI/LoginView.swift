@@ -200,7 +200,7 @@ struct LoginView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Drivetek")
                             .font(.headline)
-                        Text("p.aloqaili.xyz")
+                        Text("connect.aloqaili.xyz")
                             .font(.subheadline)
                             .foregroundColor(.secondary)
                     }
@@ -266,7 +266,7 @@ struct LoginView: View {
                 VStack(spacing: 8) {
                     Text("Drivetek")
                         .font(.headline)
-                    Text("p.aloqaili.xyz")
+                    Text("connect.aloqaili.xyz")
                         .font(.body)
                         .foregroundColor(.secondary)
                 }

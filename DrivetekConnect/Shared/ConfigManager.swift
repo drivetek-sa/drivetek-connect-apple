@@ -13,16 +13,19 @@ class ConfigManager: ObservableObject {
     @Published private(set) var serverSettings: ClientSettings?
 
     /// Drivetek's server, the built-in default.
-    static let defaultHostname = "https://p.aloqaili.xyz"
-    /// The server's earlier name; its API still answers there.
-    private static let formerDefaultHostname = "https://pangolin.aloqaili.xyz"
+    static let defaultHostname = "https://connect.aloqaili.xyz"
+    /// The server's earlier names, so accounts saved under them count as Drivetek.
+    private static let formerDefaultHostnames: Set<String> = [
+        "https://p.aloqaili.xyz",
+        "https://pangolin.aloqaili.xyz",
+    ]
 
     /// Whether hostname is Drivetek's built-in server, under its current or
-    /// its earlier name, so accounts saved under either count as Drivetek.
+    /// an earlier name, so accounts saved under any of them count as Drivetek.
     static func isDefaultServer(_ hostname: String) -> Bool {
         let h = hostname.trimmingCharacters(in: .whitespaces)
             .trimmingCharacters(in: CharacterSet(charactersIn: "/")).lowercased()
-        return h == defaultHostname || h == formerDefaultHostname
+        return h == defaultHostname || formerDefaultHostnames.contains(h)
     }
 
     private let configPath: URL

@@ -59,9 +59,9 @@ struct AboutView: View {
             } header: {
                 Text("Application")
             } footer: {
-                // The attribution AGPL-3.0 asks for.
-                Link("Based on Pangolin by Fossorial, Inc., AGPL-3.0",
-                     destination: URL(string: "https://github.com/fosrl/apple")!)
+                // The legal notices AGPL-3.0 asks the UI to show: copyright, license, no warranty.
+                Link("© Fossorial, Inc. and Drivetek. AGPL-3.0, no warranty.",
+                     destination: URL(string: "https://github.com/drivetek-sa/drivetek-connect-apple/blob/drivetek/LICENSE")!)
             }
             
             Section {

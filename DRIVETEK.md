@@ -1,7 +1,7 @@
 # Drivetek Connect (Apple)
 
 A fork of [fosrl/apple](https://github.com/fosrl/apple) (AGPL-3.0,
-© Fossorial, Inc.) for Drivetek's server at `p.aloqaili.xyz`. The `drivetek`
+© Fossorial, Inc.) for Drivetek's server at `connect.aloqaili.xyz`. The `drivetek`
 branch carries the changes on top of upstream; `main` follows upstream. The iOS app is built and installed on an
 iPhone. The macOS app is rebranded and has a release workflow, but has never
 been built or run (see [macOS](#macos)).
@@ -32,11 +32,13 @@ been built or run (see [macOS](#macos)).
   `drivetek-connect-app-icon.icon`), the Live Activity mark and the control symbol. The
   "DRIVETEK." wordmark replaces the logo, and teal `#00B8A9` is the accent
   colour.
-- The built-in server is Drivetek's, `https://p.aloqaili.xyz`
+- The built-in server is Drivetek's, `https://connect.aloqaili.xyz`
   (`ConfigManager.defaultHostname`), in place of upstream's cloud service, on
   iOS and macOS. Sign-in offers "Drivetek" or "Self-hosted" with a URL. Accounts
-  saved under the server's earlier host name count as Drivetek
-  (`ConfigManager.isDefaultServer`): its API still answers on that name.
+  saved under the server's earlier host names, `p.aloqaili.xyz` and
+  `pangolin.aloqaili.xyz`, count as Drivetek (`ConfigManager.isDefaultServer`).
+  The server stopped answering on those names on 19 Dec 2026; sign in again
+  on `connect.aloqaili.xyz`.
 - Signing in stops as soon as the server says the code is gone. When the code
   disappears after the app saw it waiting, the app says another device used it,
   and that changing the password signs out every other
@@ -72,8 +74,9 @@ What keeps an upstream name, and why:
   The widget and Live Activity links use `drivetek-connect://`;
 - the block page certificate keeps olm's subject ("Pangolin Block Page CA",
   organization "Pangolin"): olm finds its CAs by those names;
-- copyright lines and the About screens' attribution, "Based on Pangolin by
-  Fossorial, Inc., AGPL-3.0", linking upstream;
+- copyright lines and the About screens' AGPL notices ("© Fossorial, Inc. and
+  Drivetek. AGPL-3.0, no warranty.", linking `LICENSE`); no "Based on Pangolin"
+  line (owner, 18 Dec 2026);
 - the old names the Mac's migration reads once (below).
 
 ### Migration from the Pangolin names (macOS)
@@ -527,7 +530,7 @@ What changed for macOS:
   control symbol; the onboarding screenshots of the extension and VPN prompts
   show Drivetek Connect, its icon and `sa.drivetek.connect.PacketTunnel`.
 - About (Settings) and the menu's More section link the source:
-  "Source (AGPL-3.0)" → this fork; About carries the attribution line and
+  "Source (AGPL-3.0)" → this fork; About carries the AGPL notices and
   Documentation opens this file.
 - `DrivetekConnect_Installer.dmgcanvas` (DMG Canvas, not used by CI) has the D
   volume icon, volume name "Drivetek Connect", team `8747CCQ38T`, and no
