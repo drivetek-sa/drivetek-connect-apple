@@ -6,6 +6,16 @@
     <description>Updates for Drivetek Connect</description>
     <language>en</language>
     <item>
+      <title>Version 1.8 - 0.16.2</title>
+      <pubDate>Sat, 19 Dec 2026 20:07:13 GMT</pubDate>
+      <sparkle:version>1080000</sparkle:version>
+      <sparkle:shortVersionString>1.8 - 0.16.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description>&lt;ul&gt;&lt;li&gt;&lt;strong&gt;Works with device management (MDM).&lt;/strong&gt; On a managed Mac the organization's MDM can set the server, the organization and a few limits, install the VPN profile, and enroll the device with an enrollment key after sign-in. Unmanaged Macs work as before.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Signs in to connect.aloqaili.xyz.&lt;/strong&gt; That is the built-in server's new name. Accounts saved under p.aloqaili.xyz or pangolin.aloqaili.xyz still count as Drivetek's server; sign in again on connect.aloqaili.xyz.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Logs show how resource names resolve.&lt;/strong&gt; The Logs view lists the DNS records the tunnel adds and how each lookup under those domains was answered; lookups of other names stay out of the log.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Updates work again.&lt;/strong&gt; 1.7 and earlier looked for updates at the old repository address and find none: install 1.8 by hand once from its release DMG.&lt;/li&gt;&lt;/ul&gt;</description>
+      <sparkle:fullReleaseNotesLink>https://github.com/drivetek-sa/drivetek-connect-apple/releases/tag/dtc-mac-1.8</sparkle:fullReleaseNotesLink>
+      <enclosure url="https://github.com/drivetek-sa/drivetek-connect-apple/releases/download/dtc-mac-1.8/Drivetek_Connect-1.8.dmg" type="application/octet-stream" sparkle:edSignature="gebuciyIRt2jjW19oz1/8ynPL6lTewqETHlTCriCJrMHvg2rPvPO3cuY2wXfGkDNZio6rnUlipZf6PCJq+AqAg==" length="15779306" />
+    </item>
+    <item>
       <title>Version 1.7 - 0.16.2</title>
       <pubDate>Wed, 16 Dec 2026 15:54:49 GMT</pubDate>
       <sparkle:version>1070000</sparkle:version>
