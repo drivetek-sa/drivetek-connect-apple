@@ -13,9 +13,9 @@
 	<key>CFBundlePackageType</key>
 	<string>XPC!</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.7</string>
+	<string>1.8</string>
 	<key>CFBundleVersion</key>
-	<string>1070000</string>
+	<string>1080000</string>
 	<key>NSAccentColorName</key>
 	<string>AccentColor</string>
 	<key>NSExtension</key>

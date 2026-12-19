@@ -844,7 +844,7 @@
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_ENTITLEMENTS = DrivetekConnect/iOS/DrivetekConnect.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1070000;
+				CURRENT_PROJECT_VERSION = 1080000;
 				DEVELOPMENT_TEAM = 8747CCQ38T;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -862,7 +862,7 @@
 					"@executable_path/Frameworks",
 				);
 				DRIVETEK_UPSTREAM_VERSION = 0.15.1;
-				MARKETING_VERSION = 1.7;
+				MARKETING_VERSION = 1.8;
 				OTHER_LDFLAGS = "$(SRCROOT)/DrivetekConnectGo/libdrivetekconnect_ios_arm64.a";
 				"OTHER_LDFLAGS[sdk=iphonesimulator*][arch=arm64]" = "$(SRCROOT)/DrivetekConnectGo/libdrivetekconnect_ios_sim_arm64.a";
 				"OTHER_LDFLAGS[sdk=iphonesimulator*][arch=x86_64]" = "$(SRCROOT)/DrivetekConnectGo/libdrivetekconnect_ios_sim_x86_64.a";
@@ -891,7 +891,7 @@
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_ENTITLEMENTS = DrivetekConnect/iOS/DrivetekConnect.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1070000;
+				CURRENT_PROJECT_VERSION = 1080000;
 				DEVELOPMENT_TEAM = 8747CCQ38T;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -909,7 +909,7 @@
 					"@executable_path/Frameworks",
 				);
 				DRIVETEK_UPSTREAM_VERSION = 0.15.1;
-				MARKETING_VERSION = 1.7;
+				MARKETING_VERSION = 1.8;
 				OTHER_LDFLAGS = "$(SRCROOT)/DrivetekConnectGo/libdrivetekconnect_ios_arm64.a";
 				"OTHER_LDFLAGS[sdk=iphonesimulator*][arch=arm64]" = "$(SRCROOT)/DrivetekConnectGo/libdrivetekconnect_ios_sim_arm64.a";
 				"OTHER_LDFLAGS[sdk=iphonesimulator*][arch=x86_64]" = "$(SRCROOT)/DrivetekConnectGo/libdrivetekconnect_ios_sim_x86_64.a";
@@ -936,7 +936,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = PacketTunnel/iOS/PacketTunnel.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1070000;
+				CURRENT_PROJECT_VERSION = 1080000;
 				DEVELOPMENT_TEAM = 8747CCQ38T;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = PacketTunnel/iOS/Info.plist;
@@ -953,7 +953,7 @@
 					"$(PROJECT_DIR)/DrivetekConnectGo",
 				);
 				DRIVETEK_UPSTREAM_VERSION = 0.15.1;
-				MARKETING_VERSION = 1.7;
+				MARKETING_VERSION = 1.8;
 				OTHER_LDFLAGS = "$(SRCROOT)/DrivetekConnectGo/libdrivetekconnect_ios_arm64.a";
 				"OTHER_LDFLAGS[sdk=iphonesimulator*][arch=arm64]" = "$(SRCROOT)/DrivetekConnectGo/libdrivetekconnect_ios_sim_arm64.a";
 				"OTHER_LDFLAGS[sdk=iphonesimulator*][arch=x86_64]" = "$(SRCROOT)/DrivetekConnectGo/libdrivetekconnect_ios_sim_x86_64.a";
@@ -980,7 +980,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = PacketTunnel/iOS/PacketTunnel.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1070000;
+				CURRENT_PROJECT_VERSION = 1080000;
 				DEVELOPMENT_TEAM = 8747CCQ38T;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = PacketTunnel/iOS/Info.plist;
@@ -997,7 +997,7 @@
 					"$(PROJECT_DIR)/DrivetekConnectGo",
 				);
 				DRIVETEK_UPSTREAM_VERSION = 0.15.1;
-				MARKETING_VERSION = 1.7;
+				MARKETING_VERSION = 1.8;
 				OTHER_LDFLAGS = "$(SRCROOT)/DrivetekConnectGo/libdrivetekconnect_ios_arm64.a";
 				"OTHER_LDFLAGS[sdk=iphonesimulator*][arch=arm64]" = "$(SRCROOT)/DrivetekConnectGo/libdrivetekconnect_ios_sim_arm64.a";
 				"OTHER_LDFLAGS[sdk=iphonesimulator*][arch=x86_64]" = "$(SRCROOT)/DrivetekConnectGo/libdrivetekconnect_ios_sim_x86_64.a";
@@ -1152,7 +1152,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Developer ID Application";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 1070000;
+				CURRENT_PROJECT_VERSION = 1080000;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = "";
 				"DEVELOPMENT_TEAM[sdk=macosx*]" = 8747CCQ38T;
@@ -1193,7 +1193,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				DRIVETEK_UPSTREAM_VERSION = 0.16.2;
-				MARKETING_VERSION = 1.7;
+				MARKETING_VERSION = 1.8;
 				OTHER_LDFLAGS = "-ldrivetekconnect";
 				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -1223,7 +1223,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Developer ID Application";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 1070000;
+				CURRENT_PROJECT_VERSION = 1080000;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = "";
 				"DEVELOPMENT_TEAM[sdk=macosx*]" = 8747CCQ38T;
@@ -1264,7 +1264,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				DRIVETEK_UPSTREAM_VERSION = 0.16.2;
-				MARKETING_VERSION = 1.7;
+				MARKETING_VERSION = 1.8;
 				OTHER_LDFLAGS = "-ldrivetekconnect";
 				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -1292,7 +1292,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Developer ID Application";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 1070000;
+				CURRENT_PROJECT_VERSION = 1080000;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = "";
 				"DEVELOPMENT_TEAM[sdk=macosx*]" = 8747CCQ38T;
@@ -1323,7 +1323,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				DRIVETEK_UPSTREAM_VERSION = 0.16.2;
-				MARKETING_VERSION = 1.7;
+				MARKETING_VERSION = 1.8;
 				OTHER_LDFLAGS = "-ldrivetekconnect";
 				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.PacketTunnel;
 				PRODUCT_NAME = "$(inherited)";
@@ -1350,7 +1350,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Developer ID Application";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 1070000;
+				CURRENT_PROJECT_VERSION = 1080000;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = "";
 				"DEVELOPMENT_TEAM[sdk=macosx*]" = 8747CCQ38T;
@@ -1381,7 +1381,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				DRIVETEK_UPSTREAM_VERSION = 0.16.2;
-				MARKETING_VERSION = 1.7;
+				MARKETING_VERSION = 1.8;
 				OTHER_LDFLAGS = "-ldrivetekconnect";
 				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.PacketTunnel;
 				PRODUCT_NAME = "$(inherited)";
@@ -1406,7 +1406,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = DrivetekConnectLiveActivity/DrivetekConnectLiveActivity.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1070000;
+				CURRENT_PROJECT_VERSION = 1080000;
 				DEVELOPMENT_TEAM = 8747CCQ38T;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = DrivetekConnectLiveActivity/Info.plist;
@@ -1419,7 +1419,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				DRIVETEK_UPSTREAM_VERSION = 0.15.1;
-				MARKETING_VERSION = 1.7;
+				MARKETING_VERSION = 1.8;
 				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.ios.LiveActivity;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -1444,7 +1444,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = DrivetekConnectLiveActivity/DrivetekConnectLiveActivity.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1070000;
+				CURRENT_PROJECT_VERSION = 1080000;
 				DEVELOPMENT_TEAM = 8747CCQ38T;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = DrivetekConnectLiveActivity/Info.plist;
@@ -1457,7 +1457,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				DRIVETEK_UPSTREAM_VERSION = 0.15.1;
-				MARKETING_VERSION = 1.7;
+				MARKETING_VERSION = 1.8;
 				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.ios.LiveActivity;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -1482,7 +1482,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = DrivetekConnectShareiOS/DrivetekConnectShareiOS.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1070000;
+				CURRENT_PROJECT_VERSION = 1080000;
 				DEVELOPMENT_TEAM = 8747CCQ38T;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = DrivetekConnectShareiOS/Info.plist;
@@ -1495,7 +1495,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				DRIVETEK_UPSTREAM_VERSION = 0.15.1;
-				MARKETING_VERSION = 1.7;
+				MARKETING_VERSION = 1.8;
 				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.ios.Share;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -1519,7 +1519,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = DrivetekConnectShareiOS/DrivetekConnectShareiOS.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1070000;
+				CURRENT_PROJECT_VERSION = 1080000;
 				DEVELOPMENT_TEAM = 8747CCQ38T;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = DrivetekConnectShareiOS/Info.plist;
@@ -1532,7 +1532,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				DRIVETEK_UPSTREAM_VERSION = 0.15.1;
-				MARKETING_VERSION = 1.7;
+				MARKETING_VERSION = 1.8;
 				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.ios.Share;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -1559,7 +1559,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Developer ID Application";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 1070000;
+				CURRENT_PROJECT_VERSION = 1080000;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = "";
 				"DEVELOPMENT_TEAM[sdk=macosx*]" = 8747CCQ38T;
@@ -1576,7 +1576,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				DRIVETEK_UPSTREAM_VERSION = 0.16.2;
-				MARKETING_VERSION = 1.7;
+				MARKETING_VERSION = 1.8;
 				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.Share;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1601,7 +1601,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Developer ID Application";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 1070000;
+				CURRENT_PROJECT_VERSION = 1080000;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = "";
 				"DEVELOPMENT_TEAM[sdk=macosx*]" = 8747CCQ38T;
@@ -1618,7 +1618,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				DRIVETEK_UPSTREAM_VERSION = 0.16.2;
-				MARKETING_VERSION = 1.7;
+				MARKETING_VERSION = 1.8;
 				PRODUCT_BUNDLE_IDENTIFIER = sa.drivetek.connect.Share;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
