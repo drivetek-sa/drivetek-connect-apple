@@ -1,0 +1,4 @@
+- **Works with device management (MDM).** A managed iPhone or iPad can be given its server, organization and limits by the organization's MDM, use the VPN profile the MDM installs, and enroll with an enrollment key after sign-in. Unmanaged devices work as before.
+- **Signs in to connect.aloqaili.xyz.** That is the built-in server's new name. Accounts saved under p.aloqaili.xyz or pangolin.aloqaili.xyz still count as Drivetek's server; sign in again on connect.aloqaili.xyz.
+- **Logs show how resource names resolve.** The Logs screen lists the DNS records the tunnel adds and how each lookup under those domains was answered; lookups of other names stay out of the log.
+- **About** now shows the license notice (AGPL-3.0, no warranty) with a link to the source.
