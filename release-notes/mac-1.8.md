@@ -1,0 +1,4 @@
+- **Works with device management (MDM).** On a managed Mac the organization's MDM can set the server, the organization and a few limits, install the VPN profile, and enroll the device with an enrollment key after sign-in. Unmanaged Macs work as before.
+- **Signs in to connect.aloqaili.xyz.** That is the built-in server's new name. Accounts saved under p.aloqaili.xyz or pangolin.aloqaili.xyz still count as Drivetek's server; sign in again on connect.aloqaili.xyz.
+- **Logs show how resource names resolve.** The Logs view lists the DNS records the tunnel adds and how each lookup under those domains was answered; lookups of other names stay out of the log.
+- **Updates work again.** 1.7 and earlier looked for updates at the old repository address and find none: install 1.8 by hand once from its release DMG.
