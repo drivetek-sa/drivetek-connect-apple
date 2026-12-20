@@ -435,10 +435,13 @@ profile lists. `scripts/drivetek-asc.py check-key` stops it first when the key
 cannot manage certificates.
 
 A revoked development certificate stops the apps it signed from launching. So
-the latest published build's certificate stays: publishing a build revokes the
-earlier builds' certificates, and a dry run or a failed run revokes the one it
-created (`drivetek-asc.py revoke-dev-certs`, which only ever touches
-development certificates named "Created via API").
+the newest three published builds' certificates stay: publishing a build
+revokes earlier builds' certificates beyond those three (`--keep`, default 3),
+and a dry run or a failed run revokes the one it created
+(`drivetek-asc.py revoke-dev-certs`, which only ever touches development
+certificates named "Created via API"). A release's certificate is therefore
+revoked when the third release after it is published: 1.8's stays through 1.9
+and 1.10 and goes when 1.11 is published.
 
 Install it on Venus with Xcode's `devicectl`, on terra (plain ssh is enough, as
 nothing is signed there; Venus must be paired with terra and on USB or the same

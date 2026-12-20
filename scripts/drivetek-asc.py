@@ -12,11 +12,12 @@ Standard library only; it signs the API token with the openssl command.
       Revokes the development certificates Xcode created through the API
       ("Created via API") since before.txt was written: this run's, after a
       dry run or a failure.
-  drivetek-asc.py revoke-dev-certs --old before.txt
-      Revokes those that already existed: the previous builds', once this
-      run has published a build signed with its own. A revoked certificate
-      stops the apps it signed from launching, so the latest published build's
-      stays.
+  drivetek-asc.py revoke-dev-certs --old before.txt [--keep N]
+      Revokes those that already existed once this run has published a build
+      signed with its own, except the newest N (default 3: this run's and the
+      two before it). A revoked certificate stops the apps it signed from
+      launching, so the last three published builds' certificates stay: a
+      release's certificate is revoked by the third release after it.
   drivetek-asc.py wait-upload --bundle-id ID --build N --since EPOCH
       Waits for App Store Connect to process the build uploaded since EPOCH
       and fails with Apple's errors if it rejects it; exit status 2 when it is
@@ -50,6 +51,10 @@ API = "https://api.appstoreconnect.apple.com"
 DEV_TYPES = {"DEVELOPMENT", "IOS_DEVELOPMENT"}
 # The name Xcode gives a certificate it creates with an API key.
 CREATED_VIA_API = "Created via API"
+# How many of the newest development certificates revoke-dev-certs --old keeps:
+# the last three published builds stay launchable, so a release's certificate
+# is revoked when the third release after it is published.
+KEEP_DEV_CERTS = 3
 
 
 def b64url(data):
@@ -142,7 +147,8 @@ def check_key(_args):
 
 def dev_certs():
     out = []
-    params = {"limit": "200", "fields[certificates]": "certificateType,name,displayName"}
+    params = {"limit": "200",
+              "fields[certificates]": "certificateType,name,displayName,expirationDate"}
     path = "/v1/certificates"
     while path:
         page = call("GET", path, params)
@@ -156,15 +162,40 @@ def cmd_dev_certs(_args):
         print(c["id"])
 
 
+def is_api_dev_cert(cert):
+    attrs = cert["attributes"]
+    names = f"{attrs.get('name') or ''} {attrs.get('displayName') or ''}"
+    return CREATED_VIA_API in names
+
+
+def older_certs_to_revoke(certs, before, keep=KEEP_DEV_CERTS):
+    """The API-created development certificates to revoke once a new one is
+    published: the ones in before.txt beyond the newest `keep` (this run's
+    certificate and the keep - 1 before it stay). Apple issues development
+    certificates for a year, so the newest are the ones that expire last."""
+    api = [c for c in certs if is_api_dev_cert(c)]
+    dated = [c for c in api if c["attributes"].get("expirationDate")]
+    for c in api:
+        if not c["attributes"].get("expirationDate"):
+            print(f"::warning::Certificate {c['id']} has no expirationDate; leaving it alone")
+    dated.sort(key=lambda c: asc_time(c["attributes"]["expirationDate"]), reverse=True)
+    return [c for c in dated[keep:] if c["id"] in before]
+
+
 def cmd_revoke(args):
     with open(args.before) as f:
         before = {line.strip() for line in f if line.strip()}
-    for c in dev_certs():
+    certs = dev_certs()
+    if args.old:
+        if args.keep < 1:
+            fail("--keep must be at least 1")
+        revoke = older_certs_to_revoke(certs, before, args.keep)
+    else:
+        revoke = [c for c in certs if is_api_dev_cert(c) and c["id"] not in before]
+    for c in revoke:
         attrs = c["attributes"]
-        names = f"{attrs.get('name') or ''} {attrs.get('displayName') or ''}"
-        if CREATED_VIA_API not in names or (c["id"] in before) != args.old:
-            continue
-        why = "an earlier build's" if args.old else "created by this run"
+        why = (f"an older build's; the newest {args.keep} stay" if args.old
+               else "created by this run")
         print(f"Revoking {attrs.get('name')} ({c['id']}), {why}")
         call("DELETE", f"/v1/certificates/{c['id']}")
 
@@ -299,6 +330,8 @@ def main():
     which = p.add_mutually_exclusive_group(required=True)
     which.add_argument("--new", dest="old", action="store_false")
     which.add_argument("--old", dest="old", action="store_true")
+    p.add_argument("--keep", type=int, default=KEEP_DEV_CERTS,
+                   help="with --old, how many of the newest API-created development certificates to keep (default %(default)s)")
     p.add_argument("before")
     p.set_defaults(func=cmd_revoke)
     p = sub.add_parser("wait-upload")

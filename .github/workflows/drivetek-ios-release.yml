@@ -28,10 +28,11 @@
 # upload publishes nothing. A dry run never uploads.
 #
 # A development certificate's apps stop launching once it is revoked, so the
-# certificate of the latest published build stays; publishing a new build
-# revokes the earlier builds' ones, and a dry run or a failed run revokes its
-# own (scripts/drivetek-asc.py, which also checks the key before anything is
-# built).
+# newest three published builds' certificates stay; publishing a new build
+# revokes earlier builds' ones beyond those three (a release's certificate is
+# revoked by the third release after it), and a dry run or a failed run revokes
+# its own (scripts/drivetek-asc.py, which also checks the key before anything
+# is built).
 #
 # Output: Drivetek_Connect-X.Y.ipa on the GitHub release for the tag. A manual
 # dry run keeps it as an artifact of the run instead and publishes nothing.
@@ -349,9 +350,10 @@ jobs:
               --notes "Drivetek Connect $DISPLAY_VERSION for iOS (build $BUILD_NUMBER), development-signed for team $TEAM_ID: it installs only on the $DEVICES iPhone(s) registered when it was built, with Xcode's devicectl (scripts/terra-install-ipa.sh).$testflight Source (AGPL-3.0): https://github.com/$GITHUB_REPOSITORY."
           fi
 
-      - name: Revoke the earlier builds' development certificates
-        # This build's certificate now signs the newest release; the earlier
-        # ones only sign builds it replaces.
+      - name: Revoke development certificates older than the newest three
+        # This build's certificate now signs the newest release; the two before
+        # it stay so their builds still launch. Older ones only sign builds
+        # these replace.
         if: success() && env.DRY_RUN != 'true'
         run: python3 scripts/drivetek-asc.py revoke-dev-certs --old "$RUNNER_TEMP/dev-certs-before.txt" || true
 
