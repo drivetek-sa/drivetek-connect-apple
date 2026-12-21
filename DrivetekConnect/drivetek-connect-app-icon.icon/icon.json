@@ -8,7 +8,7 @@
     {
       "appearance": "dark",
       "value": {
-        "solid": "srgb:0.03922,0.12157,0.26667,1.00000"
+        "solid": "srgb:0.01961,0.05882,0.13333,1.00000"
       }
     }
   ],
@@ -18,7 +18,7 @@
       "hidden": false,
       "layers": [
         {
-          "glass": false,
+          "glass": true,
           "image-name": "drivetek_fold.svg",
           "name": "fold",
           "position": {
@@ -28,12 +28,22 @@
               0
             ]
           },
-          "fill": {
-            "solid": "srgb:0.00000,0.72157,0.66275,1.00000"
-          }
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "srgb:0.00000,0.72157,0.66275,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.00000,0.52941,0.48627,1.00000"
+              }
+            }
+          ]
         },
         {
-          "glass": false,
+          "glass": true,
           "image-name": "drivetek_d.svg",
           "name": "d",
           "position": {
@@ -52,7 +62,7 @@
             {
               "appearance": "dark",
               "value": {
-                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
+                "solid": "srgb:0.78824,0.81961,0.86275,1.00000"
               }
             },
             {
@@ -64,9 +74,9 @@
           ]
         }
       ],
-      "lighting": "individual",
+      "lighting": "combined",
       "shadow": {
-        "kind": "neutral",
+        "kind": "layer-color",
         "opacity": 0.5
       },
       "specular": true,
