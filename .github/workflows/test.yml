@@ -18,9 +18,10 @@ concurrency:
 
 jobs:
   build:
-    # Intel: GitHub's Apple silicon runners are often unavailable ("The job was not
-    # acquired by Runner of type hosted"), and the apps build the same on either.
-    runs-on: macos-15-intel
+    # macos-latest: on 24 Dec 2026 jobs on macos-15-intel waited 15 minutes for a
+    # runner and were canceled, twice. The apps build the same on Intel or Apple
+    # silicon, so if this one stops being acquired, switch it again.
+    runs-on: macos-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
