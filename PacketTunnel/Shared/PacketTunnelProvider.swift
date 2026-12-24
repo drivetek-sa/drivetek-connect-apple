@@ -181,9 +181,31 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
         return nil
     }
     
+    #if os(macOS)
+    /// Seconds a stop may take before the extension exits anyway. Above the Go side's own stop
+    /// timeout (`stopTunnelTimeout` in DrivetekConnectGo/main.go), which logs the goroutine
+    /// stacks first.
+    private static let stopWatchdogSeconds = 8
+    #endif
+
     override func stopTunnel(with reason: NEProviderStopReason, completionHandler: @escaping () -> Void) {
         os_log("stopTunnel called with reason: %d", log: logger, type: .debug, reason.rawValue)
-        
+
+        #if os(macOS)
+        // A stop that blocks would keep this process alive with the socket open and its last
+        // status ("connected"), and every later Connect would fail. Exit anyway if it does.
+        let logger = self.logger
+        DispatchQueue.global(qos: .userInitiated).asyncAfter(
+            deadline: .now() + .seconds(Self.stopWatchdogSeconds)
+        ) {
+            os_log(
+                "Tunnel stop did not finish within %d seconds; exiting the extension",
+                log: logger, type: .error, Self.stopWatchdogSeconds)
+            LogFileWriter.shared.flush()
+            exit(0)
+        }
+        #endif
+
         // Use the tunnel adapter to stop the Go tunnel
         if let error = tunnelAdapter?.stop() {
             os_log("Error stopping tunnel adapter: %{public}@", log: logger, type: .error, error.localizedDescription)
@@ -203,6 +225,7 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
         #if os(macOS)
         // HACK: This is a workaround for Apple bug 32073323.
         // System extensions on macOS sometimes don't terminate properly without this.
+        LogFileWriter.shared.flush()
         exit(0)
         #endif
     }
