@@ -183,6 +183,12 @@ nonisolated final class LogFileWriter: @unchecked Sendable {
         queue.async { self.append(line) }
     }
 
+    /// Waits until every line written so far is in the file. Call before `exit`, which would
+    /// drop lines still queued.
+    func flush() {
+        queue.sync {}
+    }
+
     private func append(_ line: String) {
         guard let url else { return }
         var data = Data(line.utf8)

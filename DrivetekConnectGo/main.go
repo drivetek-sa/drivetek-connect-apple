@@ -6,9 +6,13 @@ package main
 */
 import (
 	"C"
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"runtime/pprof"
+	"strings"
 	"sync"
 	"syscall"
 
@@ -108,6 +112,15 @@ func initOlm(configJSON *C.char) *C.char {
 		// BlockPageTrustManager) and tells olm to check again.
 		BlockPageTrustByHost: true,
 		OnRestart:            restartTunnel,
+		// POST /exit on the socket: olm closes the tunnel and then calls this.
+		// End the extension process, or it would stay alive and keep the
+		// socket open after a shutdown was asked for.
+		OnExit: func() {
+			appLogger.Info("Exiting the tunnel process after a shutdown request")
+			// The log file is written on its own queue; give it a moment.
+			time.Sleep(200 * time.Millisecond)
+			os.Exit(0)
+		},
 	}
 
 	// Initialize OLM with context and GlobalConfig
@@ -310,14 +323,50 @@ func stopTunnel() *C.char {
 		return C.CString("Error: Tunnel not running")
 	}
 
-	// Stop OLM tunnel
-	_ = olm.StopTunnel()
+	// Stop OLM tunnel, but don't wait on it forever: a stop that blocks inside
+	// olm would leave the extension alive with the socket still open and
+	// reporting the last status, so the app thinks a tunnel is running.
+	stopped := make(chan struct{})
+	go func() {
+		_ = olm.StopTunnel()
+		close(stopped)
+	}()
+	timedOut := false
+	select {
+	case <-stopped:
+	case <-time.After(stopTunnelTimeout):
+		timedOut = true
+		appLogger.Error("olm did not stop within %v; the stacks of all goroutines follow", stopTunnelTimeout)
+		logGoroutineStacks()
+	}
+
 	_ = olm.StopApi()
 	closeHostTunFD()
 
 	tunnelRunning = false
+	if timedOut {
+		return C.CString("Error: Tunnel stop timed out")
+	}
 	appLogger.Debug("Tunnel stopped successfully")
 	return C.CString("Tunnel stopped")
+}
+
+// stopTunnelTimeout is how long stopTunnel waits for olm. A normal stop takes
+// under a second. It must stay below the extension's own stop watchdog
+// (PacketTunnelProvider.stopWatchdogSeconds) so the stacks get logged first.
+const stopTunnelTimeout = 4 * time.Second
+
+// logGoroutineStacks logs the stack of every goroutine, one log message each,
+// so the call a stop is blocked in shows up in the tunnel log.
+func logGoroutineStacks() {
+	var buf bytes.Buffer
+	if err := pprof.Lookup("goroutine").WriteTo(&buf, 2); err != nil {
+		appLogger.Error("Failed to collect goroutine stacks: %v", err)
+		return
+	}
+	for _, stack := range strings.Split(strings.TrimSpace(buf.String()), "\n\n") {
+		appLogger.Error("%s", stack)
+	}
 }
 
 // getNetworkSettingsVersion returns the current network settings version number

@@ -701,17 +701,32 @@ class TunnelManager: NSObject, ObservableObject {
 
         // Check if tunnel is already running by querying the socket
         if await socketManager.isRunning() {
-            os_log("Tunnel is already running (socket responds)", log: logger, type: .info)
-            await MainActor.run {
-                status = .connected
-                isNEConnected = true
-                AlertManager.shared.showAlertDialog(
-                    title: "Tunnel Already Running",
-                    message:
-                        "The tunnel is already running. Please disconnect it before connecting again."
-                )
+            // A socket that answers while the system reports no VPN is a leftover extension,
+            // e.g. one whose stop blocked. It still reports its last status, so don't trust it.
+            if Self.systemReportsTunnelDown(tunnelManager) {
+                if await clearStaleExtension() {
+                    os_log("Stale tunnel extension ended; connecting", log: logger, type: .info)
+                } else {
+                    await MainActor.run {
+                        failConnect(
+                            message: Self.staleExtensionMessage,
+                            alertTitle: "Previous Tunnel Still Running")
+                    }
+                    return
+                }
+            } else {
+                os_log("Tunnel is already running (socket responds)", log: logger, type: .info)
+                await MainActor.run {
+                    status = .connected
+                    isNEConnected = true
+                    AlertManager.shared.showAlertDialog(
+                        title: "Tunnel Already Running",
+                        message:
+                            "The tunnel is already running. Please disconnect it before connecting again."
+                    )
+                }
+                return
             }
-            return
         }
 
         // Require an organization to be selected before connecting
@@ -1233,6 +1248,42 @@ class TunnelManager: NSObject, ObservableObject {
                 "Error saving on-demand settings: %{public}@", log: logger, type: .error,
                 error.localizedDescription)
         }
+    }
+
+    /// Whether the system reports this app's VPN as down (or stopping), so that a tunnel
+    /// socket that still answers belongs to a leftover extension process. False while the VPN
+    /// configuration isn't loaded: then the socket may be a healthy tunnel's.
+    private static func systemReportsTunnelDown(_ manager: NETunnelProviderManager?) -> Bool {
+        guard let manager else { return false }
+        switch manager.connection.status {
+        case .disconnected, .disconnecting, .invalid:
+            return true
+        default:
+            return false
+        }
+    }
+
+    #if os(macOS)
+        private static let staleExtensionMessage =
+            "An earlier tunnel didn't shut down and is still running in the background, so a new one can't start. Restart your Mac to clear it."
+    #else
+        private static let staleExtensionMessage =
+            "An earlier tunnel didn't shut down and is still running in the background, so a new one can't start. Restart your device to clear it."
+    #endif
+
+    /// Asks a leftover extension to exit (POST /exit) and waits up to 3 seconds for its socket
+    /// to stop answering. Returns true once it's gone.
+    private func clearStaleExtension() async -> Bool {
+        os_log(
+            "Tunnel socket answers but the system reports the VPN down; asking the stale extension to exit",
+            log: logger, type: .error)
+        _ = try? await socketManager.exit()
+        for _ in 0..<6 {
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            if !(await socketManager.isRunning()) { return true }
+        }
+        os_log("Stale tunnel extension is still answering after /exit", log: logger, type: .error)
+        return false
     }
 
     @MainActor
