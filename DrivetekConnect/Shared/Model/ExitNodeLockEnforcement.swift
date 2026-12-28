@@ -164,8 +164,14 @@ nonisolated enum ExitNodeLockRule {
 nonisolated struct LockedGatewayWatch {
     static let defaultGracePeriod: TimeInterval = 10
 
-    var gracePeriod: TimeInterval = LockedGatewayWatch.defaultGracePeriod
+    var gracePeriod: TimeInterval
     private var missingSince: TimeInterval?
+
+    /// Written out: before Swift 6.4 the memberwise initializer is private, because
+    /// `missingSince` is.
+    init(gracePeriod: TimeInterval = LockedGatewayWatch.defaultGracePeriod) {
+        self.gracePeriod = gracePeriod
+    }
 
     /// Records one status poll (`now` in seconds, e.g. `ProcessInfo.systemUptime`). Returns
     /// true, once, when `lockedId` has been locked and not in use for `gracePeriod`; it then
