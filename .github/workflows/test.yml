@@ -38,6 +38,9 @@ jobs:
           echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
           DEVELOPER_DIR="$xcode/Contents/Developer" xcodebuild -version
 
+      - name: Exit node lock tests
+        run: scripts/test-exit-node-lock.sh
+
       - name: Go vet
         working-directory: DrivetekConnectGo
         run: go vet ./...

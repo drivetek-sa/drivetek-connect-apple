@@ -38,6 +38,11 @@ on:
         required: false
         default: true
         type: boolean
+      dry_run:
+        description: "Dry run: build the branch it runs from (the tag only sets the version and needn't exist) and keep the signed DMG as an artifact of the run; no GitHub release, no appcast"
+        required: false
+        default: false
+        type: boolean
       runner:
         description: "Runner. The app is universal either way; use macos-15-intel when Apple silicon runners are short."
         required: false
@@ -70,6 +75,7 @@ jobs:
     timeout-minutes: 90
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
+      DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
       MACOS_DEVELOPER_ID_P12_B64: ${{ secrets.MACOS_DEVELOPER_ID_P12_B64 }}
       MACOS_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_P12_PASSWORD }}
       MACOS_PROFILE_APP_B64: ${{ secrets.MACOS_PROFILE_APP_B64 }}
@@ -111,10 +117,12 @@ jobs:
           # release: X·1000000 + Y·10000 (1.0 is 1000000, above the old
           # X.Y.Z scheme's builds, so 0.15.x installs update to it).
           build=$(( major * 1000000 + minor * 10000 ))
+          # A dry run's build sorts just below the release's, so the release updates it.
+          if [ "$DRY_RUN" = true ]; then build=$(( build - 100 )); fi
           {
             echo "VERSION=$version"
             echo "BUILD_NUMBER=$build"
-            echo "PRERELEASE=$([ "${{ inputs.appcast }}" = false ] && echo true || echo false)"
+            echo "PRERELEASE=$([ "${{ inputs.appcast }}" = false ] || [ "$DRY_RUN" = true ] && echo true || echo false)"
             echo "DMG_NAME=Drivetek_Connect-${version}.dmg"
             echo "PKG_NAME=Drivetek_Connect-${version}.pkg"
           } >> "$GITHUB_ENV"
@@ -129,7 +137,7 @@ jobs:
 
       - uses: actions/checkout@v7
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ inputs.dry_run && github.sha || env.TAG }}
           fetch-depth: 0
 
       - name: Check the release notes
@@ -156,6 +164,9 @@ jobs:
           xcode=$(ls -d /Applications/Xcode_*.app | grep -v -i -E 'beta|_rc' | sort -V | tail -1)
           sudo xcode-select -s "$xcode"
           xcodebuild -version
+
+      - name: Exit node lock tests
+        run: scripts/test-exit-node-lock.sh
 
       - name: Build the Go tunnel library
         run: make build
@@ -375,7 +386,19 @@ jobs:
           xcrun stapler staple "dist/$PKG_NAME"
           spctl --assess --type install --verbose=2 "dist/$PKG_NAME"
 
+      - name: Keep the DMG (dry run)
+        if: env.DRY_RUN == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: drivetek-connect-macos-dry-run
+          path: |
+            dist/*.dmg
+            dist/*.pkg
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Sign the DMG for Sparkle
+        if: env.DRY_RUN != 'true'
         run: |
           set -euo pipefail
           curl -fsSL -o "$RUNNER_TEMP/sparkle.tar.xz" \
@@ -391,6 +414,7 @@ jobs:
           echo "SPARKLE_SIGNATURE=$signature" >> "$GITHUB_ENV"
 
       - name: Publish the GitHub release
+        if: env.DRY_RUN != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -417,7 +441,7 @@ jobs:
           fi
 
       - name: Publish the appcast to gh-pages
-        if: env.PRERELEASE == 'false'
+        if: env.PRERELEASE == 'false' && env.DRY_RUN != 'true'
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
