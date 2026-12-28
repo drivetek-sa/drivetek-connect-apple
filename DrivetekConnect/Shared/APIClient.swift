@@ -98,7 +98,11 @@ class APIClient: ObservableObject {
         configuration.timeoutIntervalForResource = 30
         configuration.waitsForConnectivity = false
         configuration.allowsCellularAccess = true
-        self.session = URLSession(configuration: configuration)
+        // The session cookie is set by hand: refuse redirects that would carry it to another
+        // host or over HTTP.
+        self.session = URLSession(
+            configuration: configuration, delegate: SessionCookieRedirectGuard(),
+            delegateQueue: nil)
                 
         os_log("APIClient initialized with baseURL: %{public}@", log: logger, type: .info, self.baseURL)
     }
@@ -406,16 +410,20 @@ class APIClient: ObservableObject {
         return try parseResponse(data, response)
     }
     
-    /// The settings the org manages for the current user, or nil if it manages none. Servers
-    /// that predate client settings answer 404, which means the same thing.
-    func getMyClientSettings(orgId: String) async throws -> ClientSettings? {
+    /// The settings the org manages for the current user (nil if it manages none), or
+    /// `noSettingsRoute` for the server's own "route not found" 404 (servers that predate
+    /// client settings). Any other 404, like every other failure, throws: a lock the app knows
+    /// stays (`ExitNodeLockRule`).
+    func getMyClientSettings(orgId: String) async throws -> ClientSettingsAnswer {
         do {
             let (data, response) = try await makeRequest(
                 method: "GET", path: "/org/\(orgId)/my-client-settings")
             let result: MyClientSettingsResponse = try parseResponse(data, response)
-            return result.settings
-        } catch APIError.httpError(404, _) {
-            return nil
+            return .answered(result.settings)
+        } catch APIError.httpError(404, let message)
+            where ExitNodeLockAPI.isRouteNotFoundMessage(message)
+        {
+            return .noSettingsRoute
         }
     }
 

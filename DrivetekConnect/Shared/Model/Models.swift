@@ -111,6 +111,10 @@ struct ClientSettings: Codable, Hashable {
     var exitNodeTakesPrecedence: Bool?
     var exitNodeSiteResourceId: Int?
     var exitNodeLocked: Bool?
+    /// Drivetek's server only (a stock server never sends them): true, with a reason, when the
+    /// locked node can't be used. See `ExitNodeLockProblem`.
+    var exitNodeLockUnavailable: Bool?
+    var exitNodeLockUnavailableReason: String?
     var matchDomains: [String]?
     var preferLocalRoutes: Bool?
 
@@ -129,6 +133,118 @@ struct MyClientSettingsResponse: Codable {
     let settings: ClientSettings?
 }
 
+/// A client settings fetch the server answered (`APIClient.getMyClientSettings`), as
+/// `ExitNodeLockRule` reads it. Anything else throws.
+enum ClientSettingsAnswer: Equatable {
+    /// A 2xx answer: the org's settings, or nil when it manages none.
+    case answered(ClientSettings?)
+    /// The server's own JSON "route not found" 404: a server without client settings.
+    case noSettingsRoute
+}
+
+// MARK: - Exit node lock
+
+/// `ExitNodeLockProblem` and `LockedGatewayWatch` are in `ExitNodeLockEnforcement.swift`, which
+/// the tunnel extension compiles too.
+extension ExitNodeLockProblem {
+    /// The problem the server's settings report on their own, before any lookup: a lock it says
+    /// is unavailable, or a lock without a node (malformed; refused as well rather than run
+    /// unlocked).
+    static func from(_ server: ClientSettings?) -> ExitNodeLockProblem? {
+        guard let server, server.exitNodeLocked == true else { return nil }
+        if server.exitNodeLockUnavailable == true {
+            return .unavailable(reason: server.exitNodeLockUnavailableReason)
+        }
+        if server.exitNodeSiteResourceId == nil { return .unavailable(reason: nil) }
+        return nil
+    }
+}
+
+/// What to do about the exit node when connecting.
+enum ExitNodePlan: Equatable {
+    /// Route all traffic through this node.
+    case use(SiteResource)
+    /// Connect without an exit node.
+    case noExitNode
+    /// Don't connect: the org locks an exit node that can't be used.
+    case refuse(ExitNodeLockProblem)
+
+    /// The exit node an org connects with: one the server locks always wins; next the user's
+    /// own selection, then the org's section of drivetek-connect.json, and last the server's
+    /// default.
+    static func preferredNode(server: ClientSettings?, saved: Int?, orgNode: Int?) -> Int? {
+        server?.lockedExitNode ?? saved ?? orgNode ?? server?.exitNodeSiteResourceId
+    }
+
+    /// Whether `decide` needs the org's exit node list.
+    static func needsList(server: ClientSettings?, saved: Int?, orgNode: Int?) -> Bool {
+        ExitNodeLockProblem.from(server) == nil
+            && preferredNode(server: server, saved: saved, orgNode: orgNode) != nil
+    }
+
+    /// Decides the exit node to connect with. `gateways` is the org's exit node list
+    /// (`listGatewayResources`, which keeps only enabled ones with sites), or nil when it
+    /// couldn't be fetched.
+    ///
+    /// A locked node is the only one used: when the server reports it unavailable, when it
+    /// isn't listed, or when there is no list, the plan is to refuse. Neither the user's saved
+    /// choice, the org's drivetek-connect.json section nor "no exit node" can stand in for it.
+    /// Without a lock a node that can't be found is skipped, as before.
+    static func decide(
+        server: ClientSettings?, saved: Int?, orgNode: Int?, gateways: [SiteResource]?
+    ) -> ExitNodePlan {
+        if let problem = ExitNodeLockProblem.from(server) { return .refuse(problem) }
+
+        if let locked = server?.lockedExitNode {
+            guard let gateways else { return .refuse(.lookupFailed) }
+            guard
+                let gateway = gateways.first(where: {
+                    $0.siteResourceId == locked && $0.enabled && !$0.siteIds.isEmpty
+                })
+            else { return .refuse(.notListed) }
+            return .use(gateway)
+        }
+
+        guard let resourceId = preferredNode(server: server, saved: saved, orgNode: orgNode),
+            let gateway = gateways?.first(where: { $0.siteResourceId == resourceId })
+        else { return .noExitNode }
+        return .use(gateway)
+    }
+}
+
+/// The app's side of `ExitNodeLockRule`: what it knows about an org's lock from the settings it
+/// keeps for it (`Account.OrgSettings`), and how a fetch changes them.
+enum ExitNodeLockCache {
+    /// What to do with the kept settings after a fetch the server answered.
+    enum Update: Equatable {
+        /// Keep them: a 404 never lifts a known lock.
+        case keep
+        /// Replace them with these (nil: the org manages none).
+        case store(ClientSettings?)
+    }
+
+    /// Whether the org locks its exit node as far as the app knows: from the settings kept for
+    /// it, or nil when none was ever fetched (`fetched` false and nothing kept).
+    static func known(cached: ClientSettings?, fetched: Bool) -> Bool? {
+        if cached?.exitNodeLocked == true { return true }
+        return fetched || cached != nil ? false : nil
+    }
+
+    /// How `answer` changes the kept settings. A failed fetch keeps them without asking.
+    static func update(
+        after answer: ClientSettingsAnswer, cached: ClientSettings?, fetched: Bool
+    ) -> Update {
+        switch answer {
+        case .answered(let settings):
+            return .store(settings)
+        case .noSettingsRoute:
+            let after = ExitNodeLockRule.state(
+                after: .noSettingsRoute, known: known(cached: cached, fetched: fetched))
+            return after == true ? .keep : .store(nil)
+        }
+    }
+}
+
 /// Where a change to a setting that can differ per org is saved.
 enum SettingsScope {
     case global
@@ -144,9 +260,12 @@ struct Account: Identifiable, Codable, Hashable {
         /// Refreshed on every connect and when Settings opens; only kept here so they still
         /// apply if the server can't be reached.
         var serverSettings: ClientSettings? = nil
+        /// True once a fetch has answered for the org, so a nil `serverSettings` means it
+        /// manages none rather than never fetched (`ExitNodeLockRule.known`).
+        var serverSettingsFetched: Bool? = nil
 
         var isEmpty: Bool {
-            exitNodeResourceId == nil && serverSettings == nil
+            exitNodeResourceId == nil && serverSettings == nil && serverSettingsFetched != true
         }
     }
 

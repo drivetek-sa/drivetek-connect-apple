@@ -135,10 +135,20 @@ class AccountManager: ObservableObject {
         getOrgSettings(userId: userId, orgId: orgId).serverSettings
     }
 
+    /// Keeps the settings a fetch answered for the org, and that one did.
     func setServerSettings(userId: String, orgId: String, settings: ClientSettings?) {
         updateOrgSettings(userId: userId, orgId: orgId) { orgSettings in
             orgSettings.serverSettings = settings
+            orgSettings.serverSettingsFetched = true
         }
+    }
+
+    /// Whether the org locks its exit node as far as the kept settings say, nil when none
+    /// were ever fetched for it.
+    func knownExitNodeLock(userId: String, orgId: String) -> Bool? {
+        let org = getOrgSettings(userId: userId, orgId: orgId)
+        return ExitNodeLockCache.known(
+            cached: org.serverSettings, fetched: org.serverSettingsFetched == true)
     }
 
     func getExitNode(userId: String, orgId: String) -> Int? {

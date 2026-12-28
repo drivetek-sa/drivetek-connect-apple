@@ -10,6 +10,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net"
+	"net/http"
 	"os"
 	"runtime/pprof"
 	"strings"
@@ -72,6 +75,9 @@ var (
 	// descriptor when the tunnel stops; keeping the original lets a restart
 	// hand olm a fresh dup of the same interface. 0 when there is none.
 	hostTunFD int
+
+	// apiSocketPath is olm's API socket (initOlm's SocketPath), which getOlmStatus reads.
+	apiSocketPath string
 )
 
 // olmVersionOverride is the version of the github.com/fosrl/olm module this
@@ -129,6 +135,7 @@ func initOlm(configJSON *C.char) *C.char {
 		return C.CString(fmt.Sprintf("Error: Failed to initialize olm: %v", err))
 	}
 	olm = o
+	apiSocketPath = config.SocketPath
 
 	// Best-effort sweep of any stale DNS override left behind by a previous
 	// unclean shutdown (e.g. a crashed/killed extension process from before
@@ -493,6 +500,69 @@ func setSystemDNS(serversJSON *C.char) *C.char {
 
 	olm.SetSystemDNS(servers)
 	return C.CString("System DNS updated")
+}
+
+// olmStatusClient talks to olm's API over its socket. Keep-alives are off, so no idle
+// connection or goroutine outlives a request.
+var olmStatusClient = &http.Client{
+	Timeout: 2 * time.Second,
+	Transport: &http.Transport{
+		DisableKeepAlives: true,
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			var dialer net.Dialer
+			return dialer.DialContext(ctx, "unix", apiSocketPath)
+		},
+	},
+}
+
+// getOlmStatus returns olm's status JSON (its API's /status, as the app reads it over the
+// socket), or "{}" when the API can't be reached. The tunnel extension reads the gateway state
+// from it to enforce an org's exit node lock while the app isn't running (see
+// ExitNodeLockGuard.swift). Read through the API rather than olm.GetStatus(), which reads the
+// status without its lock. Not gated on tunnelRunning: olm restarts its tunnel by itself on an
+// org switch, which this file's tunnelRunning doesn't follow, and its API keeps answering.
+//
+//export getOlmStatus
+func getOlmStatus() *C.char {
+	if olm == nil || apiSocketPath == "" {
+		return C.CString("{}")
+	}
+
+	resp, err := olmStatusClient.Get("http://olm/status")
+	if err != nil {
+		appLogger.Debug("Failed to read olm status: %v", err)
+		return C.CString("{}")
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil || resp.StatusCode != http.StatusOK {
+		appLogger.Debug("Failed to read olm status: HTTP %d, %v", resp.StatusCode, err)
+		return C.CString("{}")
+	}
+	return C.CString(string(body))
+}
+
+// selectGateway routes all traffic through the gateway site resource siteResourceId with the
+// sites in siteIDsJSON (a JSON array of site IDs), as the app's "select exit node" does through
+// olm's API. Requires a registered tunnel (olm checks), and every site must be one of olm's
+// peers. Returns "Gateway selected" or an "Error: ..." message.
+//
+//export selectGateway
+func selectGateway(siteResourceID C.int, siteIDsJSON *C.char) *C.char {
+	if olm == nil {
+		return C.CString("Error: olm has not been initialized yet!")
+	}
+
+	var siteIDs []int
+	if err := json.Unmarshal([]byte(C.GoString(siteIDsJSON)), &siteIDs); err != nil {
+		return C.CString(fmt.Sprintf("Error: Failed to parse site IDs JSON: %v", err))
+	}
+	if err := olm.SelectGateway(int(siteResourceID), siteIDs); err != nil {
+		appLogger.Warn("Failed to select gateway %d: %v", int(siteResourceID), err)
+		return C.CString(fmt.Sprintf("Error: %v", err))
+	}
+	appLogger.Info("Selected gateway %d with sites %v", int(siteResourceID), siteIDs)
+	return C.CString("Gateway selected")
 }
 
 // We need an entry point; it's ok for this to be empty

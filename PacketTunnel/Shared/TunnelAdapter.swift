@@ -85,6 +85,25 @@ public class TunnelAdapter {
     private var lastSeenVersion: Int = -1
     private var settingsPollTimer: DispatchSourceTimer?
     private let pollInterval: TimeInterval = 0.5  // 500ms
+    /// The network settings are polled, converted and applied on this queue; the exit node lock
+    /// guard runs on it too.
+    private let settingsQueue = DispatchQueue(
+        label: "sa.drivetek.connect.tunnel.settings-poll", qos: .utility)
+    /// Enforces the org's exit node lock (see `ExitNodeLockGuard`).
+    private var lockGuard: ExitNodeLockGuard?
+    /// The settings last applied are `LockedTunnelRoutes.blockingSettings()`: olm had none.
+    private var appliedBlockingOnly = false
+    /// The server's host name (or address), resolved for `serverAddresses`.
+    private var serverHost: String?
+    /// The server's addresses, excluded from the forced routes while the exit node lock blocks
+    /// so the app's API calls reach it. Read and written on `settingsQueue`; a failed lookup
+    /// keeps the last one.
+    private var serverAddresses = LockedTunnelRoutes.ServerAddresses()
+    /// How long start-up waits for the server's addresses before applying the blocking
+    /// settings without them; a later answer is applied when it comes.
+    private static let initialResolveTimeout: TimeInterval = 2
+    /// Tries to apply the blocking settings at start-up before giving up on the start.
+    private static let blockingAttempts = 3
     private var overrideDNS: Bool = false
     private var networkTransitionMonitor: NetworkTransitionMonitor?
     public init(with packetTunnelProvider: NEPacketTunnelProvider) {
@@ -345,6 +364,200 @@ public class TunnelAdapter {
             return
         }
 
+        // The org's exit node lock: enforced by the extension itself, so it holds when the app
+        // isn't running. While locked, every route goes into the tunnel from the start, before
+        // olm registers and applies the exit node, so nothing leaves outside the tunnel
+        // meanwhile.
+        let cookieName =
+            Self.stringValue(options, ExitNodeLockOptions.sessionCookieNameKey)
+            .flatMap { $0.isEmpty ? nil : $0 } ?? ExitNodeLockOptions.defaultSessionCookieName
+        // The lock as the app last learned it; absent: unknown, which blocks until the
+        // extension's first fetch answers.
+        let baseURL = ExitNodeLockAPI.baseURL(endpoint)
+        serverHost = baseURL?.host
+        let lockGuard = ExitNodeLockGuard(
+            queue: settingsQueue,
+            enforcer: ExitNodeLockEnforcer(
+                locked: Self.boolValue(options, ExitNodeLockOptions.lockedKey),
+                siteResourceId: gatewaySiteResourceId, siteIds: gatewaySiteIds),
+            orgId: orgId,
+            api: baseURL.map {
+                ExitNodeLockGuard.APIContext(
+                    baseURL: $0, sessionToken: userToken, cookieName: cookieName)
+            })
+        lockGuard.onBlockingChanged = { [weak self] in
+            guard let self else { return }
+            self.reapplyNetworkSettings()
+            // Blocking starts: look the server up again (still outside the tunnel's routes if
+            // it answers in time) so the next settings carry its current addresses.
+            if self.blocksOutsideTunnel { self.resolveServer() }
+        }
+        self.lockGuard = lockGuard
+
+        guard lockGuard.blocksOutsideTunnel else {
+            // Ready for a lock the extension learns later, while lookups still get out.
+            resolveServer()
+            startOlm(tunnelFD: tunnelFD, configJSON: configJSON, completionHandler: completionHandler)
+            return
+        }
+        // Blocking from the start: olm starts only once every route goes into the tunnel.
+        resolveServer(waitingAtMost: Self.initialResolveTimeout) { [weak self] in
+            guard let self else { return }
+            self.applyInitialBlocking(attempt: 1) { error in
+                if let error {
+                    os_log(
+                        "Exit node lock: couldn't apply the blocking network settings; not starting olm without them: %{public}@",
+                        log: self.logger, type: .error, error.localizedDescription)
+                    self.lockGuard = nil
+                    completionHandler(error)
+                    return
+                }
+                self.startOlm(
+                    tunnelFD: tunnelFD, configJSON: configJSON,
+                    completionHandler: completionHandler)
+            }
+        }
+    }
+
+    /// Applies `LockedTunnelRoutes.blockingSettings()` before olm starts, trying again a
+    /// moment later when that fails, `blockingAttempts` times in all. Calls `completion` on
+    /// `settingsQueue`, with the last error when every try failed.
+    private func applyInitialBlocking(attempt: Int, completion: @escaping (Error?) -> Void) {
+        guard let provider = packetTunnelProvider else {
+            completion(
+                NSError(
+                    domain: "TunnelAdapter", code: -1,
+                    userInfo: [NSLocalizedDescriptionKey: "The tunnel provider is gone"]))
+            return
+        }
+        let blocking = LockedTunnelRoutes.blockingSettings(excluding: serverAddresses)
+        provider.setTunnelNetworkSettings(blocking) { [weak self] error in
+            guard let self else { return }
+            self.settingsQueue.async {
+                guard let error else {
+                    self.lastAppliedSettings = blocking
+                    self.appliedBlockingOnly = true
+                    completion(nil)
+                    return
+                }
+                os_log(
+                    "Exit node lock: failed to apply the blocking network settings (try %d of %d): %{public}@",
+                    log: self.logger, type: .error, attempt, Self.blockingAttempts,
+                    error.localizedDescription)
+                guard attempt < Self.blockingAttempts else {
+                    completion(error)
+                    return
+                }
+                self.settingsQueue.asyncAfter(deadline: .now() + 0.5 * Double(attempt)) {
+                    self.applyInitialBlocking(attempt: attempt + 1, completion: completion)
+                }
+            }
+        }
+    }
+
+    // MARK: - The server's addresses
+
+    /// Looks the server up off `settingsQueue` and keeps the answer when it has addresses. When
+    /// they changed while the forced routes apply, the settings are applied again with them.
+    /// `completion` runs on `settingsQueue` once the answer is in or `timeout` has passed,
+    /// whichever comes first.
+    private func resolveServer(
+        waitingAtMost timeout: TimeInterval = 0, completion: (() -> Void)? = nil
+    ) {
+        let once = OnceFlag()
+        let finish = {
+            guard !once.isSet else { return }
+            once.isSet = true
+            completion?()
+        }
+        guard let host = serverHost, !host.isEmpty else {
+            settingsQueue.async(execute: finish)
+            return
+        }
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let resolved = Self.resolve(host: host)
+            guard let self else { return }
+            self.settingsQueue.async {
+                let changed = !resolved.isEmpty && resolved != self.serverAddresses
+                if changed {
+                    self.serverAddresses = resolved
+                    os_log(
+                        "Exit node lock: the server's addresses outside the tunnel: %{public}@",
+                        log: self.logger, type: .debug,
+                        (resolved.ipv4 + resolved.ipv6).joined(separator: ", "))
+                }
+                let waiting = !once.isSet
+                finish()
+                // Too late for the settings start-up applied: apply them again.
+                if changed, !waiting, self.blocksOutsideTunnel, self.settingsPollTimer != nil {
+                    self.appliedBlockingOnly = false
+                    self.reapplyNetworkSettings()
+                }
+            }
+        }
+        settingsQueue.asyncAfter(deadline: .now() + timeout, execute: finish)
+    }
+
+    /// The addresses `host` resolves to (or `host` itself when it is one), at most
+    /// `ServerAddresses.limit` of each family. Blocks; empty when the lookup fails.
+    private static func resolve(host: String) -> LockedTunnelRoutes.ServerAddresses {
+        var hints = addrinfo()
+        hints.ai_family = AF_UNSPEC
+        hints.ai_socktype = SOCK_STREAM
+        var result: UnsafeMutablePointer<addrinfo>?
+        guard getaddrinfo(host, nil, &hints, &result) == 0, let first = result else {
+            return LockedTunnelRoutes.ServerAddresses()
+        }
+        defer { freeaddrinfo(first) }
+
+        var ipv4: [String] = []
+        var ipv6: [String] = []
+        var entry: UnsafeMutablePointer<addrinfo>? = first
+        while let info = entry {
+            var buffer = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            let size = socklen_t(buffer.count)
+            if let address = info.pointee.ai_addr,
+                getnameinfo(address, info.pointee.ai_addrlen, &buffer, size, nil, 0, NI_NUMERICHOST)
+                    == 0
+            {
+                let text = buffer.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
+                switch info.pointee.ai_family {
+                case AF_INET:
+                    ipv4.append(text)
+                case AF_INET6:
+                    // A scoped (link-local) address is on the local network anyway.
+                    if !text.contains("%") { ipv6.append(text) }
+                default:
+                    break
+                }
+            }
+            entry = info.pointee.ai_next
+        }
+        return LockedTunnelRoutes.ServerAddresses(ipv4: ipv4, ipv6: ipv6)
+    }
+
+    // MARK: - The exit node lock, for the app
+
+    /// The lock's state as the extension enforces it (nil when the tunnel hasn't set it up);
+    /// with `refresh`, after asking for a settings fetch now. For `handleAppMessage`.
+    func exitNodeLockState(
+        refresh: Bool, completion: @escaping (ExitNodeLockState?) -> Void
+    ) {
+        guard let lockGuard else {
+            completion(nil)
+            return
+        }
+        if refresh {
+            lockGuard.refreshNow(completion: completion)
+        } else {
+            lockGuard.state(completion: completion)
+        }
+    }
+
+    /// Starts olm with `configJSON` on the tunnel descriptor, then polls its network settings.
+    private func startOlm(
+        tunnelFD: Int32, configJSON: String, completionHandler: @escaping (Error?) -> Void
+    ) {
         // Call Go function to start tunnel with file descriptor and JSON configuration
         os_log("Calling Go startTunnel function with FD: %d", log: logger, type: .debug, tunnelFD)
         var goError: Error? = nil
@@ -398,6 +611,8 @@ public class TunnelAdapter {
         // Start network transition monitoring
         startNetworkTransitionMonitoring()
 
+        lockGuard?.start()
+
         completionHandler(nil)
     }
 
@@ -407,6 +622,7 @@ public class TunnelAdapter {
     public func stop() -> Error? {
         stopSettingsPolling()
         stopNetworkTransitionMonitoring()
+        lockGuard?.stop()
         return stopGoTunnel()
     }
 
@@ -455,8 +671,7 @@ public class TunnelAdapter {
             "Starting network settings polling (interval: %.1f seconds)", log: logger, type: .debug,
             pollInterval)
 
-        let queue = DispatchQueue(label: "sa.drivetek.connect.tunnel.settings-poll", qos: .utility)
-        let timer = DispatchSource.makeTimerSource(queue: queue)
+        let timer = DispatchSource.makeTimerSource(queue: settingsQueue)
         timer.schedule(deadline: .now() + pollInterval, repeating: pollInterval)
         timer.setEventHandler { [weak self] in
             self?.pollNetworkSettings()
@@ -480,7 +695,17 @@ public class TunnelAdapter {
         // Go reports version 0 once its tunnel is no longer running. Whatever we
         // last applied (notably DNS pointing at the now-dead in-tunnel proxy)
         // must not outlive it.
-        if currentVersion == 0 && lastAppliedSettings != nil {
+        if currentVersion == 0 && (lastAppliedSettings != nil || blocksOutsideTunnel) {
+            if blocksOutsideTunnel {
+                // Locked: keep every route in the tunnel, with nothing behind it.
+                if !appliedBlockingOnly {
+                    os_log(
+                        "Go tunnel no longer running, blocking traffic (the org locks its exit node)",
+                        log: logger, type: .info)
+                    applyNetworkSettings(nil)
+                }
+                return
+            }
             os_log("Go tunnel no longer running, clearing network settings", log: logger, type: .info)
             clearNetworkSettings()
             return
@@ -522,10 +747,9 @@ public class TunnelAdapter {
             }
 
             // Convert to NEPacketTunnelNetworkSettings, merging with existing settings
-            guard
-                let newSettings = convertJSONToNetworkSettings(
-                    settingsJSON, mergingWith: lastAppliedSettings)
-            else {
+            let newSettings = convertJSONToNetworkSettings(
+                settingsJSON, mergingWith: lastAppliedSettings)
+            if newSettings == nil, !blocksOutsideTunnel {
                 // Go cleared its settings (e.g. on terminate or auth error, see
                 // network.ClearNetworkSettings). The extension may keep running
                 // (Always On / on-demand, with no app around to stop it), so
@@ -540,8 +764,54 @@ public class TunnelAdapter {
 
             // Version changed, so settings are different - update them
             os_log("Network settings version changed, updating...", log: logger, type: .debug)
-            updateNetworkSettings(newSettings)
+            applyNetworkSettings(newSettings)
         }
+    }
+
+    /// Whether the org locks its exit node, so every route must go into the tunnel.
+    private var blocksOutsideTunnel: Bool {
+        lockGuard?.blocksOutsideTunnel == true
+    }
+
+    /// Applies olm's settings (converted; nil when it has none). While the org locks its exit
+    /// node, every IPv4 and IPv6 route goes into the tunnel whatever olm's gateway state is
+    /// (`LockedTunnelRoutes`), and without olm settings only that is applied, rather than
+    /// nothing: traffic is blocked, not sent outside the tunnel. Unlocked, olm's settings apply
+    /// as they are, and none clears them.
+    private func applyNetworkSettings(_ settings: NEPacketTunnelNetworkSettings?) {
+        guard blocksOutsideTunnel else {
+            if let settings {
+                updateNetworkSettings(settings)
+            } else if lastAppliedSettings != nil {
+                clearNetworkSettings()
+            }
+            return
+        }
+        if let settings {
+            updateNetworkSettings(LockedTunnelRoutes.enforce(on: settings, excluding: serverAddresses))
+        } else if !appliedBlockingOnly {
+            updateNetworkSettings(
+                LockedTunnelRoutes.blockingSettings(excluding: serverAddresses), blockingOnly: true)
+        }
+    }
+
+    /// The exit node lock started or stopped blocking traffic outside the tunnel (on
+    /// `settingsQueue`): applies olm's current settings again, with or without the forced
+    /// routes. Not merged with what was applied, which carries the forced routes.
+    private func reapplyNetworkSettings() {
+        var current: NEPacketTunnelNetworkSettings?
+        if DrivetekConnectGo.getNetworkSettingsVersion() != 0,
+            let result = DrivetekConnectGo.getNetworkSettings()
+        {
+            let jsonString = String(cString: result)
+            result.deallocate()
+            if let settingsJSON = try? JSONDecoder().decode(
+                NetworkSettingsJSON.self, from: Data(jsonString.utf8))
+            {
+                current = convertJSONToNetworkSettings(settingsJSON, mergingWith: nil)
+            }
+        }
+        applyNetworkSettings(current)
     }
 
     private func convertJSONToNetworkSettings(
@@ -687,20 +957,29 @@ public class TunnelAdapter {
             ipv6Settings.excludedRoutes = excludedRoutes
 
             settings.ipv6Settings = ipv6Settings
-        } else if let existingIPv6 = existing?.ipv6Settings {
-            // Preserve existing IPv6 settings if not being updated
+        } else if let existingIPv6 = existing?.ipv6Settings,
+            !LockedTunnelRoutes.isPlaceholder(existingIPv6)
+        {
+            // Preserve existing IPv6 settings if not being updated (but not the exit node
+            // lock's placeholder, which `applyNetworkSettings` adds again while locked)
             settings.ipv6Settings = existingIPv6
         }
 
-        // If no IPv4 settings were set from JSON, preserve existing ones
-        if settings.ipv4Settings == nil, let existingIPv4 = existing?.ipv4Settings {
+        // If no IPv4 settings were set from JSON, preserve existing ones (but not the exit
+        // node lock's placeholder)
+        if settings.ipv4Settings == nil, let existingIPv4 = existing?.ipv4Settings,
+            !LockedTunnelRoutes.isPlaceholder(existingIPv4)
+        {
             settings.ipv4Settings = existingIPv4
         }
 
         return settings
     }
 
-    private func updateNetworkSettings(_ settings: NEPacketTunnelNetworkSettings) {
+    private func updateNetworkSettings(
+        _ settings: NEPacketTunnelNetworkSettings, blockingOnly: Bool = false
+    ) {
+        appliedBlockingOnly = blockingOnly
         packetTunnelProvider?.setTunnelNetworkSettings(settings) { [weak self] error in
             guard let self = self else { return }
 
@@ -708,9 +987,13 @@ public class TunnelAdapter {
                 os_log(
                     "Failed to update network settings: %{public}@", log: self.logger, type: .error,
                     error.localizedDescription)
+                if blockingOnly {
+                    // Try again on the next poll.
+                    self.settingsQueue.async { self.appliedBlockingOnly = false }
+                }
             } else {
                 os_log("Network settings updated successfully", log: self.logger, type: .debug)
-                self.lastAppliedSettings = settings
+                self.settingsQueue.async { self.lastAppliedSettings = settings }
             }
         }
     }
@@ -720,6 +1003,7 @@ public class TunnelAdapter {
     // on every tick, and so later settings aren't merged onto the stale ones.
     private func clearNetworkSettings() {
         lastAppliedSettings = nil
+        appliedBlockingOnly = false
         packetTunnelProvider?.setTunnelNetworkSettings(nil) { [weak self] error in
             guard let self = self else { return }
 
@@ -788,6 +1072,8 @@ public class TunnelAdapter {
 
     private func handleNetworkTransition() {
         os_log("Handling network transition - rebinding socket", log: logger, type: .info)
+        // The server may answer at other addresses on this network.
+        if lockGuard != nil { resolveServer() }
 
         guard let result = DrivetekConnectGo.rebindSocket() else {
             os_log("rebindSocket returned nil", log: logger, type: .error)
@@ -854,4 +1140,9 @@ public class TunnelAdapter {
         }
         return nil
     }
+}
+
+/// Set once; read and written on one serial queue.
+private final class OnceFlag {
+    var isSet = false
 }

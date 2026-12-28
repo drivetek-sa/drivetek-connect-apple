@@ -230,10 +230,23 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
         #endif
     }
     
-    /// Messages from the app (`TunnelManager.ProviderMessage`), a JSON object. For an MDM's
-    /// configuration the app sends the current start config (`startConfig`), or asks to forget
+    /// Messages from the app: how the exit node lock stands (`ExitNodeLockMessage`), or a JSON
+    /// object (`TunnelManager.ProviderMessage`). For an MDM's configuration the app sends the current start config (`startConfig`), or asks to forget
     /// it (`forgetStartConfig`) before logging out or switching accounts.
     override func handleAppMessage(_ messageData: Data, completionHandler: ((Data?) -> Void)?) {
+        // The app asks how the exit node lock stands (ExitNodeLockMessage), as the extension
+        // enforces it: the app's own API calls may not get through while traffic is blocked.
+        let refresh = messageData == ExitNodeLockMessage.refresh
+        if refresh || messageData == ExitNodeLockMessage.state {
+            guard let tunnelAdapter else {
+                completionHandler?(nil)
+                return
+            }
+            tunnelAdapter.exitNodeLockState(refresh: refresh) { state in
+                completionHandler?(state.flatMap { try? JSONEncoder().encode($0) })
+            }
+            return
+        }
         guard let message = try? JSONSerialization.jsonObject(with: messageData) as? [String: Any]
         else {
             completionHandler?(nil)
